@@ -32,7 +32,7 @@ repositório `reunioes-semec`, depois do aceite do Gava.
 - Link de issue: `${PLANE_URL}/${workspaceSlug}/browse/${IDENTIFICADOR}-${sequence_id}/`.
 - Webhook do Plane: corpo JSON `{event, action, webhook_id, workspace_id, workspace_slug, data,
 activity}`; `X-Plane-Signature` = HMAC-SHA256 hex do corpo cru com o segredo do webhook;
-  `action` ∈ `create|update|delete`; em `update` vem um POST por campo alterado, com
+  `action` ∈ `created|updated|deleted`; em `updated` vem um POST por campo alterado, com
   `activity.field`, `old_value`, `new_value` e `activity.actor` (`{id, email, display_name, …}`).
   Em `issue`, `data.assignees` vem expandido (`{id, email, display_name, …}`) e `data.state` é
   `{id, name, color, group}`.
@@ -163,14 +163,14 @@ activity}`; `X-Plane-Signature` = HMAC-SHA256 hex do corpo cru com o segredo do 
 Regras de `interpretar`:
 
 - projeto fora do `projetos.json` ou com canal vazio → `[]`;
-- `issue/create` → `issue_criada` + um `atribuido` por responsável;
-- `issue/update` com campo de estado → `estado_mudou`;
-- `issue/update` com campo de responsáveis → um `atribuido` para cada id em `new_value` que não
+- `issue/created` → `issue_criada` + um `atribuido` por responsável;
+- `issue/updated` com campo de estado → `estado_mudou`;
+- `issue/updated` com campo de responsáveis → um `atribuido` para cada id em `new_value` que não
   está em `old_value`, pegando e-mail e nome em `data.assignees`;
 - `atribuido` some quando o responsável é o próprio `activity.actor` ou quando
   `suprimidos(issueId, pessoaId)` é verdadeiro;
-- `issue_comment/create` → `comentario`, exceto quando o autor é o bot;
-- qualquer outro evento, campo ou `delete` → `[]`.
+- `issue_comment/created` → `comentario`, exceto quando o autor é o bot;
+- qualquer outro evento, campo ou `deleted` → `[]`.
 
 - [ ] **Passo 1: testes que falham** (com os fixtures da T2):
   - `issue criada com 2 responsáveis gera 1 issue_criada e 2 atribuido`;
