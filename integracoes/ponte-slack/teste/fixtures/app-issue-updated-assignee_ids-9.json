@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "user-agent": "Autopilot",
+    "accept-encoding": "gzip, deflate",
+    "accept": "*/*",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "x-plane-delivery": "386ce3b3-9682-4905-af4f-f47cde5dfd9f",
+    "x-plane-event": "issue",
+    "x-plane-signature": "7dcf65c07c17505111725c3c06f036dd17070f7436ead9022904aabb59251c43",
+    "host": "host.docker.internal:3999",
+    "content-length": "2077"
+  },
+  "corpo": "{\"event\": \"issue\", \"action\": \"updated\", \"webhook_id\": \"44ce73fc-d43a-4752-bcca-4f6bc5e413d1\", \"workspace_id\": \"cd238740-eb70-4aa1-8942-8808e281ce80\", \"workspace_slug\": \"semec\", \"data\": {\"id\": \"6be07a2f-db40-4898-8279-30eee028d5b6\", \"labels\": [], \"assignees\": [{\"id\": \"95618799-ae30-49f9-8523-6edd4b235c10\", \"first_name\": \"Pedro\", \"last_name\": \"Local\", \"email\": \"admin@exemplo.gov.br\", \"avatar\": \"\", \"avatar_url\": null, \"display_name\": \"pedro\"}, {\"id\": \"94f2ef48-fde9-4f5d-b36e-2e5d602d1156\", \"first_name\": \"Ana\", \"last_name\": \"\", \"email\": \"ana.silva@exemplo.gov.br\", \"avatar\": \"\", \"avatar_url\": null, \"display_name\": \"ana.silva\"}], \"state\": {\"id\": \"e2c2f53c-324f-40a2-9e7a-3366fe6bb504\", \"name\": \"In Progress\", \"color\": \"#F59E0B\", \"group\": \"started\"}, \"description\": {}, \"created_at\": \"2026-12-09T19:29:08.019925Z\", \"updated_at\": \"2026-12-09T19:29:23.164906Z\", \"deleted_at\": null, \"point\": null, \"name\": \"Issue pelo app interno\", \"description_json\": {}, \"description_html\": \"<p>TEXTO-SIGILOSO-DESCRICAO</p>\", \"description_stripped\": \"TEXTO-SIGILOSO-DESCRICAO\", \"description_binary\": null, \"priority\": \"high\", \"start_date\": null, \"target_date\": null, \"sequence_id\": 15, \"sort_order\": 95535.0, \"completed_at\": null, \"archived_at\": null, \"is_draft\": false, \"external_source\": null, \"external_id\": null, \"created_by\": \"95618799-ae30-49f9-8523-6edd4b235c10\", \"updated_by\": \"95618799-ae30-49f9-8523-6edd4b235c10\", \"project\": \"d23209d2-65c1-4c93-a96a-538e2b3c261b\", \"workspace\": \"cd238740-eb70-4aa1-8942-8808e281ce80\", \"parent\": null, \"estimate_point\": null, \"type\": null}, \"activity\": {\"field\": \"assignee_ids\", \"new_value\": [\"94f2ef48-fde9-4f5d-b36e-2e5d602d1156\", \"95618799-ae30-49f9-8523-6edd4b235c10\"], \"old_value\": [\"94f2ef48-fde9-4f5d-b36e-2e5d602d1156\", \"95618799-ae30-49f9-8523-6edd4b235c10\", \"d198c2a2-42f4-4f5d-babf-1279bd247234\"], \"actor\": {\"id\": \"95618799-ae30-49f9-8523-6edd4b235c10\", \"first_name\": \"Pedro\", \"last_name\": \"Local\", \"email\": \"admin@exemplo.gov.br\", \"avatar\": \"\", \"avatar_url\": null, \"display_name\": \"pedro\"}, \"old_identifier\": null, \"new_identifier\": null}}"
+}

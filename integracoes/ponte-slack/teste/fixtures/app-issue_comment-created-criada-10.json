@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "user-agent": "Autopilot",
+    "accept-encoding": "gzip, deflate",
+    "accept": "*/*",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "x-plane-delivery": "76865d10-94c9-4675-bf10-91652eb8032a",
+    "x-plane-event": "issue_comment",
+    "x-plane-signature": "fd600c7f9f2a665bd48e174734b3c5ea3474200fccf1e5543846dd1f2b6ef9eb",
+    "host": "host.docker.internal:3999",
+    "content-length": "1164"
+  },
+  "corpo": "{\"event\": \"issue_comment\", \"action\": \"created\", \"webhook_id\": \"44ce73fc-d43a-4752-bcca-4f6bc5e413d1\", \"workspace_id\": \"cd238740-eb70-4aa1-8942-8808e281ce80\", \"workspace_slug\": \"semec\", \"data\": {\"id\": \"689c8314-28fd-4ad4-b289-56f7c1fb6c1f\", \"created_at\": \"2026-12-09T19:29:28.183024Z\", \"updated_at\": \"2026-12-09T19:29:28.183032Z\", \"deleted_at\": null, \"comment_html\": \"<p>TEXTO-SIGILOSO-COMENTARIO</p>\", \"attachments\": [], \"access\": \"INTERNAL\", \"external_source\": null, \"external_id\": null, \"edited_at\": null, \"created_by\": \"95618799-ae30-49f9-8523-6edd4b235c10\", \"updated_by\": null, \"project\": \"d23209d2-65c1-4c93-a96a-538e2b3c261b\", \"workspace\": \"cd238740-eb70-4aa1-8942-8808e281ce80\", \"description\": \"8ed5d7d7-54fb-42ba-9681-77b9fd03cc32\", \"issue\": \"6be07a2f-db40-4898-8279-30eee028d5b6\", \"actor\": \"95618799-ae30-49f9-8523-6edd4b235c10\", \"parent\": null}, \"activity\": {\"field\": null, \"new_value\": null, \"old_value\": null, \"actor\": {\"id\": \"95618799-ae30-49f9-8523-6edd4b235c10\", \"first_name\": \"Pedro\", \"last_name\": \"Local\", \"email\": \"admin@exemplo.gov.br\", \"avatar\": \"\", \"avatar_url\": null, \"display_name\": \"pedro\"}, \"old_identifier\": null, \"new_identifier\": null}}"
+}
