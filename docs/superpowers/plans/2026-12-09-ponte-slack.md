@@ -48,7 +48,7 @@ activity}`; `X-Plane-Signature` = HMAC-SHA256 hex do corpo cru com o segredo do 
   o hook.
 - Sem telemetria nem chamada a serviço externo além do Slack e da API do Plane.
 
-## Variáveis de ambiente (definidas na Tarefa 1)
+## Variáveis de ambiente (definidas na Task 1)
 
 | Variável                                                  | Uso                                                                              |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -65,20 +65,20 @@ activity}`; `X-Plane-Signature` = HMAC-SHA256 hex do corpo cru com o segredo do 
 ## Foco de revisão
 
 1. **Webhook repetido** (o Celery do Plane reenvia em falha): o mesmo corpo em até 10 minutos
-   gera uma mensagem só. Teste na Tarefa 6.
+   gera uma mensagem só. Teste na Task 6.
 2. **Responsável sem conta no Slack** (e-mail não acha ninguém): os outros responsáveis recebem;
-   a ponte registra no log e não cai. Teste na Tarefa 6.
+   a ponte registra no log e não cai. Teste na Task 6.
 3. **"Pegar pra mim" de quem já é responsável ou em issue já em andamento**: não duplica o
-   responsável e não mexe no estado. Teste na Tarefa 4.
+   responsável e não mexe no estado. Teste na Task 4.
 4. **Mensagem do Slack com `<`, `&`, só emoji ou com mais de 255 caracteres na primeira linha**:
    título cortado em 255, HTML escapado, título vazio vira `Issue criada pelo Slack`. Teste na
    Tarefa 5.
 5. **Plane fora do ar ao clicar**: a pessoa recebe aviso efêmero de erro e a ponte segue de pé.
-   Teste na Tarefa 4.
+   Teste na Task 4.
 
 ---
 
-### Tarefa 1: esqueleto, configuração e mapa de pessoas
+### Task 1: esqueleto, configuração e mapa de pessoas
 
 **Arquivos:**
 
@@ -99,7 +99,7 @@ activity}`; `X-Plane-Signature` = HMAC-SHA256 hex do corpo cru com o segredo do 
       dependências `@slack/bolt@^4`, `tsx`; dev `typescript`, `@types/node@^22`. `npm install`.
 - [ ] **Passo 2: `projetos.json`** com todos os projetos do Plane (hoje 9, contando FERR) (ids reais, via MCP do Plane ou
       `GET /projects/`) e `canal` vazio (`""`), a preencher com os ids dos canais do Slack na
-      configuração (Tarefa 7). Projeto com `canal` vazio é ignorado.
+      configuração (Task 7). Projeto com `canal` vazio é ignorado.
 - [ ] **Passo 3: testes que falham** em `teste/config.test.ts`:
   - `falta variável obrigatória` → `throws` com mensagem que contém o nome (`PLANE_API_KEY`).
   - `PORTA ausente vira 3000`; `EMAILS_JSON ausente vira {}`.
@@ -108,7 +108,7 @@ activity}`; `X-Plane-Signature` = HMAC-SHA256 hex do corpo cru com o segredo do 
 - [ ] **Passo 4:** `npm test` → falha. **Passo 5:** implementar `src/config.ts`. **Passo 6:** `npm test` e `npm run typecheck` → passam.
 - [ ] **Passo 7: commit** `semec: ponte-slack: esqueleto e configuração`.
 
-### Tarefa 2: assinatura e payloads reais do Plane
+### Task 2: assinatura e payloads reais do Plane
 
 **Arquivos:**
 
@@ -139,7 +139,7 @@ activity}`; `X-Plane-Signature` = HMAC-SHA256 hex do corpo cru com o segredo do 
 - [ ] **Passo 4:** implementar; **Passo 5:** `npm test` passa.
 - [ ] **Passo 6: commit** `semec: ponte-slack: assinatura do webhook e payloads de exemplo`.
 
-### Tarefa 3: interpretar o webhook e montar as mensagens
+### Task 3: interpretar o webhook e montar as mensagens
 
 **Arquivos:**
 
@@ -186,7 +186,7 @@ Regras de `interpretar`:
       **Passo 4:** `npm test` passa.
 - [ ] **Passo 5: commit** `semec: ponte-slack: avisos do Plane para o Slack`.
 
-### Tarefa 4: cliente da API do Plane e "Pegar pra mim"
+### Task 4: cliente da API do Plane e "Pegar pra mim"
 
 **Arquivos:**
 
@@ -221,7 +221,7 @@ Regras de `interpretar`:
 - [ ] **Passo 2:** `npm test` → falha. **Passo 3:** implementar. **Passo 4:** `npm test` passa.
 - [ ] **Passo 5: commit** `semec: ponte-slack: cliente do Plane e pegar pra mim`.
 
-### Tarefa 5: criar issue a partir da mensagem
+### Task 5: criar issue a partir da mensagem
 
 **Arquivos:**
 
@@ -239,7 +239,7 @@ Regras de `interpretar`:
 - [ ] **Passo 2:** `npm test` → falha. **Passo 3:** implementar. **Passo 4:** `npm test` passa.
 - [ ] **Passo 5: commit** `semec: ponte-slack: criar issue a partir de mensagem`.
 
-### Tarefa 6: servidor do webhook, app do Slack e entrada
+### Task 6: servidor do webhook, app do Slack e entrada
 
 **Arquivos:**
 
@@ -266,7 +266,7 @@ Regras de `interpretar`:
 - [ ] **Passo 2:** `npm test` → falha. **Passo 3:** implementar. **Passo 4:** `npm test` e `npm run typecheck` passam.
 - [ ] **Passo 5: commit** `semec: ponte-slack: servidor do webhook e app do Slack`.
 
-### Tarefa 7: imagem, stack e guia de configuração
+### Task 7: imagem, stack e guia de configuração
 
 **Arquivos:**
 
@@ -310,7 +310,7 @@ Regras de `interpretar`:
       e `docker run --rm ponte-slack:teste node --version` → `v22.x`.
 - [ ] **Passo 6: commit** `semec: ponte-slack: imagem, serviço na stack e guia do Slack`.
 
-### Tarefa 8: ponta a ponta na stack local
+### Task 8: ponta a ponta na stack local
 
 **Arquivos:** nenhum novo, salvo correções que o teste revelar (cada uma com teste e commit próprio).
 
