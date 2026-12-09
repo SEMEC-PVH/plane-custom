@@ -17,7 +17,14 @@ export type ResumoIssue = RefIssue & {
 
 export type Aviso =
   | { tipo: "issue_criada"; projeto: Projeto; issue: ResumoIssue }
-  | { tipo: "estado_mudou"; projeto: Projeto; issue: ResumoIssue; quem: string }
+  | {
+      tipo: "estado_mudou";
+      projeto: Projeto;
+      issue: ResumoIssue;
+      quem: string;
+      /** Id do estado anterior (activity.old_value); o nome é resolvido na entrega. */
+      estadoAnteriorId?: string;
+    }
   | { tipo: "comentario"; projeto: Projeto; ref: RefIssue; quem: string; comentarioId: string }
   | { tipo: "atribuido"; projeto: Projeto; issue: ResumoIssue; emailPlane: string; quem: string };
 
@@ -91,7 +98,16 @@ export function interpretar(
   const campo = p.activity?.field;
   if (!campo) return [];
   if ((CAMPOS.estado as readonly string[]).includes(campo)) {
-    return [{ tipo: "estado_mudou", projeto, issue: resumir(d, projeto), quem }];
+    const anterior = p.activity.old_value;
+    return [
+      {
+        tipo: "estado_mudou",
+        projeto,
+        issue: resumir(d, projeto),
+        quem,
+        ...(typeof anterior === "string" && anterior ? { estadoAnteriorId: anterior } : {}),
+      },
+    ];
   }
   if ((CAMPOS.responsaveis as readonly string[]).includes(campo)) {
     const antes = new Set(ids(p.activity.old_value));

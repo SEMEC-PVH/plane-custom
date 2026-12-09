@@ -40,16 +40,28 @@ type Envio = { destino: string; msg: { text: string; blocks: unknown[] } };
 // O processamento roda depois da resposta; espera o evento esvaziar.
 const esperar = () => new Promise((r) => setTimeout(r, 50));
 
-async function subir(opcoes: { semSlack?: string[]; resumo?: () => Promise<ResumoIssue> } = {}) {
+async function subir(
+  opcoes: {
+    semSlack?: string[];
+    resumo?: () => Promise<ResumoIssue>;
+    pronto?: boolean;
+    nomeDoEstado?: (projectId: string, stateId: string) => Promise<string | undefined>;
+    nomeDoProjeto?: (projectId: string) => Promise<string | undefined>;
+  } = {}
+) {
   const envios: Envio[] = [];
   const logs: string[] = [];
   let agora = 1_000_000;
+  let pronto = opcoes.pronto ?? true;
   const enviar: Enviar = async (destino, msg) => {
     envios.push({ destino, msg });
   };
   const servidor: Server = criarServidor({
     cfg,
-    botUserId: "bot",
+    botUserId: () => (pronto ? "bot" : undefined),
+    pronto: () => pronto,
+    nomeDoEstado: opcoes.nomeDoEstado ?? (async () => "Backlog"),
+    nomeDoProjeto: opcoes.nomeDoProjeto ?? (async () => "Sisconforme"),
     supressor: criarSupressor(() => agora),
     enviar,
     acharUsuarioSlack: async (email) => (opcoes.semSlack?.includes(email) ? undefined : `U-${email}`),
@@ -80,6 +92,9 @@ async function subir(opcoes: { semSlack?: string[]; resumo?: () => Promise<Resum
     url,
     post,
     avancar: (ms: number) => (agora += ms),
+    ficarPronto: () => {
+      pronto = true;
+    },
     fechar: () => new Promise<void>((ok) => servidor.close(() => ok())),
   };
 }
@@ -200,5 +215,87 @@ test("GET /saude: 200 ok; outras rotas: 404", async () => {
     assert.equal((await fetch(`${s.url}/nada`)).status, 404);
   } finally {
     await s.fechar();
+  }
+});
+
+test("antes de ficar pronto: webhook e /saude respondem 503; depois, 200 e processa", async () => {
+  const s = await subir({ pronto: false });
+  try {
+    const corpo = corpoDe("api-issue-created");
+    assert.equal((await s.post(corpo)).status, 503);
+    assert.equal((await fetch(`${s.url}/saude`)).status, 503);
+    await esperar();
+    assert.equal(s.envios.length, 0);
+    s.ficarPronto();
+    assert.equal((await fetch(`${s.url}/saude`)).status, 200);
+    // O mesmo corpo, reenviado pelo Plane depois do 503, não pode ser tomado por repetido.
+    assert.equal((await s.post(corpo)).status, 200);
+    await esperar();
+    assert.equal(s.envios.length, 3);
+  } finally {
+    await s.fechar();
+  }
+});
+
+test("mudança de estado: resolve o nome do estado anterior pelo id", async () => {
+  const pedidos: string[][] = [];
+  const s = await subir({
+    nomeDoEstado: async (p, e) => {
+      pedidos.push([p, e]);
+      return "Backlog";
+    },
+  });
+  try {
+    await s.post(corpoDe("api-issue-updated-state"));
+    await esperar();
+    assert.equal(s.envios.length, 1);
+    assert.match(s.envios[0].msg.text, /Backlog → In Progress/);
+    assert.equal(pedidos.length, 1);
+    assert.equal(pedidos[0][0], PROJETO);
+  } finally {
+    await s.fechar();
+  }
+});
+
+test("estado anterior que não resolve: mensagem só com o novo e log", async () => {
+  const s = await subir({
+    nomeDoEstado: async () => {
+      throw new Error("fora");
+    },
+  });
+  try {
+    await s.post(corpoDe("api-issue-updated-state"));
+    await esperar();
+    assert.equal(s.envios.length, 1);
+    assert.match(s.envios[0].msg.text, /para In Progress$/);
+    assert.equal(s.logs.length, 1);
+  } finally {
+    await s.fechar();
+  }
+});
+
+test("atribuição: a mensagem privada leva o nome do projeto; se falhar, só o identificador", async () => {
+  const s = await subir();
+  try {
+    await s.post(corpoDe("api-issue-created"));
+    await esperar();
+    const dm = s.envios.find((e) => e.destino.startsWith("U-"))!;
+    assert.ok(JSON.stringify(dm.msg.blocks).includes("Projeto: Sisconforme (SISC)"));
+  } finally {
+    await s.fechar();
+  }
+  const s2 = await subir({
+    nomeDoProjeto: async () => {
+      throw new Error("fora");
+    },
+  });
+  try {
+    await s2.post(corpoDe("api-issue-created"));
+    await esperar();
+    const dm = s2.envios.find((e) => e.destino.startsWith("U-"))!;
+    assert.ok(JSON.stringify(dm.msg.blocks).includes("Projeto: SISC"));
+    assert.equal(s2.envios.length, 3);
+  } finally {
+    await s2.fechar();
   }
 });

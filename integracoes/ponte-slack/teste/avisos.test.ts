@@ -59,6 +59,8 @@ test("estado mudou (api e app)", () => {
       assert.equal(av[0].issue.identificador, "SISC-" + av[0].issue.identificador.split("-")[1]);
       assert.equal(av[0].issue.estado, "In Progress");
       assert.equal(av[0].quem, "pedro");
+      assert.equal(typeof av[0].estadoAnteriorId, "string");
+      assert.notEqual(av[0].estadoAnteriorId, "");
     }
   }
 });
@@ -166,7 +168,9 @@ test("sigilo: nada de descrição ou comentário nos avisos nem nas mensagens", 
             : undefined;
         const saidas = [
           JSON.stringify(a),
-          JSON.stringify(montarMensagem(a, cfg, resumo)),
+          JSON.stringify(
+            montarMensagem(a, cfg, { issueDoComentario: resumo, estadoAnterior: "Backlog", nomeProjeto: "Sisconforme" })
+          ),
           JSON.stringify(montarMensagem(a, cfg)),
         ];
         for (const s of saidas) for (const seg of segredos) assert.ok(!s.includes(seg), `${f} vazou ${seg}`);

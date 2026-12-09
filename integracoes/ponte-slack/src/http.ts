@@ -4,14 +4,21 @@ import { emailSlackDe, type Config } from "./config.ts";
 import { interpretar, type Aviso, type RefIssue, type ResumoIssue } from "./avisos.ts";
 import { assinaturaValida } from "./plane/assinatura.ts";
 import type { PayloadPlane } from "./plane/tipos.ts";
-import { montarMensagem } from "./slack/mensagens.ts";
+import { montarMensagem, type Extras } from "./slack/mensagens.ts";
 import type { Supressor } from "./acoes/pegar.ts";
 
 export type Enviar = (canalOuUsuario: string, msg: { text: string; blocks: unknown[] }) => Promise<void>;
 
 export type DepsServidor = {
   cfg: Config;
-  botUserId: string;
+  /** Id do usuário da chave de API (o "SEMEC Bot"); `undefined` até a inicialização conseguir. */
+  botUserId: () => string | undefined;
+  /** Falso enquanto o Plane (id do bot) ou o Slack ainda não responderam: webhook e /saude dão 503. */
+  pronto: () => boolean;
+  /** Nome de um estado do projeto, para "anterior → novo"; pode lançar ou devolver undefined. */
+  nomeDoEstado: (projectId: string, stateId: string) => Promise<string | undefined>;
+  /** Nome do projeto, para a mensagem privada de atribuição; pode lançar ou devolver undefined. */
+  nomeDoProjeto: (projectId: string) => Promise<string | undefined>;
   supressor: Supressor;
   enviar: Enviar;
   acharUsuarioSlack: (email: string) => Promise<string | undefined>;
@@ -55,6 +62,16 @@ export function criarServidor(deps: DepsServidor): Server {
     return false;
   }
 
+  /** Resolve um detalhe opcional da mensagem; se falhar, registra e segue sem ele. */
+  async function talvez(oque: string, buscar: () => Promise<string | undefined>): Promise<string | undefined> {
+    try {
+      return await buscar();
+    } catch (e) {
+      log(`ponte-slack: não consegui ${oque}: ${String(e)}`);
+      return undefined;
+    }
+  }
+
   async function entregar(a: Aviso): Promise<void> {
     if (a.tipo === "atribuido") {
       const email = emailSlackDe(cfg, a.emailPlane);
@@ -63,25 +80,30 @@ export function criarServidor(deps: DepsServidor): Server {
         log(`ponte-slack: sem usuário no Slack para ${a.issue.identificador} (${email}); aviso não enviado`);
         return;
       }
-      await deps.enviar(usuario, montarMensagem(a, cfg));
+      const nomeProjeto = await talvez("o nome do projeto", () => deps.nomeDoProjeto(a.projeto.projectId));
+      await deps.enviar(usuario, montarMensagem(a, cfg, { nomeProjeto }));
       return;
     }
-    let resumo: ResumoIssue | undefined;
+    const extras: Extras = {};
     if (a.tipo === "comentario") {
       try {
-        resumo = await deps.resumoDoComentario(a.ref);
+        extras.issueDoComentario = await deps.resumoDoComentario(a.ref);
       } catch (e) {
         log(`ponte-slack: não consegui o resumo da issue do comentário: ${String(e)}`);
       }
     }
-    await deps.enviar(a.projeto.canal, montarMensagem(a, cfg, resumo));
+    if (a.tipo === "estado_mudou" && a.estadoAnteriorId) {
+      const id = a.estadoAnteriorId;
+      extras.estadoAnterior = await talvez("o nome do estado anterior", () => deps.nomeDoEstado(a.issue.projectId, id));
+    }
+    await deps.enviar(a.projeto.canal, montarMensagem(a, cfg, extras));
   }
 
   async function processar(corpo: Buffer): Promise<void> {
     let avisos: Aviso[];
     try {
       const payload = JSON.parse(corpo.toString("utf8")) as PayloadPlane;
-      avisos = interpretar(payload, cfg, deps.botUserId, deps.supressor.suprimido);
+      avisos = interpretar(payload, cfg, deps.botUserId() ?? "", deps.supressor.suprimido);
     } catch (e) {
       log(`ponte-slack: webhook ignorado, payload inesperado: ${String(e)}`);
       return;
@@ -104,8 +126,14 @@ export function criarServidor(deps: DepsServidor): Server {
     };
     const rota = (req.url ?? "").split("?")[0];
 
-    if (req.method === "GET" && rota === "/saude") return texto(200, "ok");
+    if (req.method === "GET" && rota === "/saude") return deps.pronto() ? texto(200, "ok") : texto(503, "iniciando");
     if (req.method !== "POST" || rota !== "/plane/webhook") return texto(404, "não encontrado");
+    // Antes de conhecer o bot e de o Slack conectar, não dá para filtrar nem entregar: o 503 faz o
+    // Plane tentar de novo mais tarde. Responde sem ler o corpo, que não entra no controle de repetidos.
+    if (!deps.pronto()) {
+      res.setHeader("connection", "close");
+      return texto(503, "iniciando");
+    }
 
     lerCorpo(req)
       .then((corpo) => {

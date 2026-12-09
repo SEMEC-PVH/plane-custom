@@ -17,4 +17,5 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- "http://127.0.0.1:${PORTA}/saude" >/dev/null || exit 1
 
-CMD ["npm", "start"]
+# node direto como PID 1 (sem npm no meio), para receber os sinais de parada.
+CMD ["node", "--import", "tsx", "src/index.ts"]

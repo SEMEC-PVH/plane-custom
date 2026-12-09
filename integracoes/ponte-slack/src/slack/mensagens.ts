@@ -51,11 +51,18 @@ function autor(quem: string): string {
   return esc(quem.trim() || "Alguém");
 }
 
-export function montarMensagem(
-  a: Aviso,
-  cfg: Config,
-  issueDoComentario?: ResumoIssue
-): { text: string; blocks: unknown[] } {
+/** O que a entrega resolve antes de montar a mensagem (tudo opcional: sem isso, a mensagem sai mais curta). */
+export type Extras = {
+  /** Resumo da issue de um comentário (o webhook de comentário só traz o id). */
+  issueDoComentario?: ResumoIssue;
+  /** Nome do estado anterior, numa mudança de estado. */
+  estadoAnterior?: string;
+  /** Nome do projeto, na mensagem privada de atribuição. */
+  nomeProjeto?: string;
+};
+
+export function montarMensagem(a: Aviso, cfg: Config, extras: Extras = {}): { text: string; blocks: unknown[] } {
+  const issueDoComentario = extras.issueDoComentario;
   switch (a.tipo) {
     case "issue_criada": {
       const texto = `Nova issue ${esc(a.issue.identificador)}: ${esc(a.issue.titulo)}`;
@@ -65,17 +72,31 @@ export function montarMensagem(
       };
     }
     case "estado_mudou": {
-      const texto = `${autor(a.quem)} mudou ${esc(a.issue.identificador)} para ${esc(a.issue.estado)}`;
+      const novo = esc(a.issue.estado);
+      const antes = extras.estadoAnterior && extras.estadoAnterior !== a.issue.estado ? esc(extras.estadoAnterior) : "";
+      if (antes) {
+        return {
+          text: `${autor(a.quem)} mudou ${esc(a.issue.identificador)}: ${antes} → ${novo}`,
+          blocks: [secao(`${autor(a.quem)} mudou o estado de ${citacao(cfg, a.issue)}: *${antes}* → *${novo}*`)],
+        };
+      }
       return {
-        text: texto,
-        blocks: [secao(`${autor(a.quem)} mudou o estado de ${citacao(cfg, a.issue)} para *${esc(a.issue.estado)}*`)],
+        text: `${autor(a.quem)} mudou ${esc(a.issue.identificador)} para ${novo}`,
+        blocks: [secao(`${autor(a.quem)} mudou o estado de ${citacao(cfg, a.issue)} para *${novo}*`)],
       };
     }
     case "atribuido": {
+      const ident = esc(a.projeto.identificador);
+      const projeto = extras.nomeProjeto ? `${esc(extras.nomeProjeto)} (${ident})` : ident;
       const texto = `${autor(a.quem)} atribuiu ${esc(a.issue.identificador)} a você`;
       return {
         text: texto,
-        blocks: [secao(`${autor(a.quem)} atribuiu a você: ${citacao(cfg, a.issue)}\n${detalhes(a.issue)}`)],
+        blocks: [
+          secao(
+            `${autor(a.quem)} atribuiu a você: ${citacao(cfg, a.issue)}\nProjeto: ${projeto}\n${detalhes(a.issue)}`
+          ),
+          botao(a.issue),
+        ],
       };
     }
     case "comentario": {

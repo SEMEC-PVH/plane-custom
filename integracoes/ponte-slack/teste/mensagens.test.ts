@@ -64,7 +64,7 @@ test("comentario com resumo: quem comentou e link; sem resumo: link por projeto/
     quem: "pedro",
     comentarioId: "c1",
   };
-  const com = JSON.stringify(montarMensagem(av, cfg, issue));
+  const com = JSON.stringify(montarMensagem(av, cfg, { issueDoComentario: issue }));
   assert.ok(com.includes("pedro") && com.includes("https://plane.exemplo/semec/browse/SISC-42/"));
   const sem = JSON.stringify(montarMensagem(av, cfg));
   assert.ok(sem.includes("pedro") && sem.includes("https://plane.exemplo/semec/projects/p1/issues/i1"));
@@ -81,4 +81,30 @@ test("sem nome de quem fez a ação, a mensagem diz Alguém", () => {
     cfg
   );
   assert.ok(c.text.startsWith("Alguém comentou"));
+});
+
+test("estado_mudou com o anterior resolvido: anterior → novo; sem ele, só o novo", () => {
+  const com = montarMensagem({ tipo: "estado_mudou", projeto, issue, quem: "pedro" }, cfg, {
+    estadoAnterior: "Backlog",
+  });
+  assert.equal(com.text, "pedro mudou SISC-42: Backlog → In Progress");
+  assert.ok(JSON.stringify(com.blocks).includes("*Backlog* → *In Progress*"));
+  const sem = montarMensagem({ tipo: "estado_mudou", projeto, issue, quem: "pedro" }, cfg);
+  assert.equal(sem.text, "pedro mudou SISC-42 para In Progress");
+  assert.ok(!JSON.stringify(sem.blocks).includes("→"));
+});
+
+test("atribuido: projeto (nome e identificador) e botão Pegar pra mim", () => {
+  const a = montarMensagem({ tipo: "atribuido", projeto, issue, emailPlane: "a@x", quem: "pedro" }, cfg, {
+    nomeProjeto: "Sisconforme <novo>",
+  });
+  const j = JSON.stringify(a.blocks);
+  assert.ok(j.includes("Projeto: Sisconforme &lt;novo&gt; (SISC)"));
+  const b = botoes(a).find((e) => e.action_id === "pegar_pra_mim");
+  assert.ok(b);
+  assert.deepEqual(JSON.parse(b.value), { projectId: "p1", issueId: "i1" });
+  const semNome = JSON.stringify(
+    montarMensagem({ tipo: "atribuido", projeto, issue, emailPlane: "a@x", quem: "pedro" }, cfg)
+  );
+  assert.ok(semNome.includes("Projeto: SISC"));
 });
