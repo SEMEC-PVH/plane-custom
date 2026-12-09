@@ -33,7 +33,7 @@ export function criarSupressor(agora: () => number, validadeMs = 120_000): Supre
 
 const NOME_ESTADO = "Em andamento";
 
-function escapar(t: string): string {
+export function escapar(t: string): string {
   return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
