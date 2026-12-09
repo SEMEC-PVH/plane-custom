@@ -68,3 +68,21 @@ test("private_metadata devolve texto, permalink, canal e ts", () => {
     ts: "9.9",
   });
 });
+
+test("texto longo: private_metadata cabe em 3000 e leva a marca de corte", () => {
+  const texto = 'linha "com aspas"\n😀 acentuação\n'.repeat(250).slice(0, 5000);
+  const v = formularioCriarIssue(cfg, { textoInicial: texto, canal: "C1", permalink: "https://s/p", ts: "1.2" });
+  const bruto = (v as { private_metadata: string }).private_metadata;
+  assert.ok(bruto.length <= 3000);
+  const m = JSON.parse(bruto) as { texto: string; permalink: string; canal: string; ts: string };
+  assert.ok(m.texto.endsWith("[texto cortado; veja a mensagem original]"));
+  assert.ok(m.texto.startsWith('linha "com aspas"\n'));
+  assert.ok(texto.startsWith(m.texto.slice(0, 100)));
+  assert.equal(m.canal, "C1");
+  assert.equal(m.ts, "1.2");
+});
+
+test("texto curto não leva a marca de corte", () => {
+  const v = formularioCriarIssue(cfg, { textoInicial: "curto", canal: "C1", permalink: "x" });
+  assert.equal(JSON.parse((v as { private_metadata: string }).private_metadata).texto, "curto");
+});

@@ -37,7 +37,10 @@ async function main(): Promise<void> {
   });
 
   await app.start();
-  await new Promise<void>((ok) => servidor.listen(cfg.porta, ok));
+  await new Promise<void>((ok, falha) => {
+    servidor.once("error", falha);
+    servidor.listen(cfg.porta, ok);
+  });
   log(`ponte-slack no ar na porta ${cfg.porta}`);
 }
 

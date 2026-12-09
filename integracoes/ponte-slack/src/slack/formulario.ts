@@ -8,6 +8,25 @@ export const CALLBACK_MODAL = "criar_issue_modal";
 
 export type Metadados = { texto: string; permalink: string; canal: string; ts: string };
 
+const LIMITE_METADADOS = 3000;
+const MARCA_CORTE = "\n[texto cortado; veja a mensagem original]";
+
+/** O Slack recusa private_metadata acima de 3000 caracteres; corta o texto (por caractere) e avisa. */
+function metadadosCabendo(m: Metadados): Metadados {
+  const cabe = (t: string) => JSON.stringify({ ...m, texto: t }).length <= LIMITE_METADADOS;
+  if (cabe(m.texto)) return m;
+  const letras = Array.from(m.texto);
+  const monta = (n: number) => letras.slice(0, n).join("") + MARCA_CORTE;
+  let ini = 0;
+  let fim = letras.length;
+  while (ini < fim) {
+    const meio = Math.ceil((ini + fim) / 2);
+    if (cabe(monta(meio))) ini = meio;
+    else fim = meio - 1;
+  }
+  return { ...m, texto: monta(ini) };
+}
+
 /** Formulário do atalho "Criar issue no Plane": projeto, título e responsável. */
 export function formularioCriarIssue(
   cfg: Config,
@@ -18,12 +37,12 @@ export function formularioCriarIssue(
     .map((p) => ({ text: { type: "plain_text" as const, text: p.identificador }, value: p.projectId }));
   const atual = projetoPorCanal(cfg, origem.canal);
   const inicial = atual ? opcoes.find((o) => o.value === atual.projectId) : undefined;
-  const metadados: Metadados = {
+  const metadados = metadadosCabendo({
     texto: origem.textoInicial,
     permalink: origem.permalink,
     canal: origem.canal,
     ts: origem.ts ?? "",
-  };
+  });
 
   return {
     type: "modal",

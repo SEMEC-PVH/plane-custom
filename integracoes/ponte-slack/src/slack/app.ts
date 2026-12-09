@@ -38,25 +38,27 @@ export function criarApp(cfg: Config, deps: DepsApp): App {
       if (shortcut.type !== "message_action") return;
       const canal = shortcut.channel.id;
       const ts = shortcut.message.ts;
-      const { permalink } = await client.chat.getPermalink({ channel: canal, message_ts: ts });
       const texto = (shortcut.message as { text?: string }).text ?? "";
       await client.views.open({
         trigger_id: shortcut.trigger_id,
-        view: formularioCriarIssue(cfg, { textoInicial: texto, canal, permalink: permalink ?? "", ts }),
+        view: formularioCriarIssue(cfg, { textoInicial: texto, canal, permalink: "", ts }),
       });
     } catch (e) {
       log(`ponte-slack: abrir formulário falhou: ${String(e)}`);
+      if (shortcut.type === "message_action") {
+        await client.chat
+          .postEphemeral({ channel: shortcut.channel.id, user: shortcut.user.id, text: ERRO_GERAL })
+          .catch((e2) => log(`ponte-slack: resposta de erro falhou: ${String(e2)}`));
+      }
     }
   });
 
   // Envio do formulário: cria a issue e responde na conversa da mensagem.
   app.view(CALLBACK_MODAL, async ({ ack, view, body, client }) => {
     await ack();
-    const meta = JSON.parse(view.private_metadata) as Metadados;
-    const responder = (text: string) =>
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- é o WebClient do Slack, não window.postMessage
-      client.chat.postMessage({ channel: meta.canal, thread_ts: meta.ts || undefined, text });
+    let meta: Metadados | undefined;
     try {
+      meta = JSON.parse(view.private_metadata) as Metadados;
       const v = view.state.values;
       const projectId = v.projeto?.projeto?.selected_option?.value;
       const titulo = v.titulo?.titulo?.value;
@@ -64,14 +66,24 @@ export function criarApp(cfg: Config, deps: DepsApp): App {
       const autor = await pessoa(client, body.user.id);
       const responsavelId = v.responsavel?.responsavel?.selected_user;
       const responsavelEmailSlack = responsavelId ? (await pessoa(client, responsavelId)).email : undefined;
+      // O permalink é resolvido aqui, e não ao abrir o modal, para não gastar a janela do trigger_id.
+      const permalink =
+        meta.permalink ||
+        (await client.chat.getPermalink({ channel: meta.canal, message_ts: meta.ts })).permalink ||
+        "";
       const r = await criarIssueDaMensagem(
-        { projectId, titulo, texto: meta.texto, permalink: meta.permalink, autor: autor.nome, responsavelEmailSlack },
+        { projectId, titulo, texto: meta.texto, permalink, autor: autor.nome, responsavelEmailSlack },
         { api, cfg, log }
       );
-      await responder(r.mensagem);
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- é o WebClient do Slack, não window.postMessage
+      await client.chat.postMessage({ channel: meta.canal, thread_ts: meta.ts || undefined, text: r.mensagem });
     } catch (e) {
       log(`ponte-slack: criar issue pelo formulário falhou: ${String(e)}`);
-      await responder(ERRO_GERAL).catch((e2) => log(`ponte-slack: resposta de erro falhou: ${String(e2)}`));
+      if (meta) {
+        await client.chat
+          .postEphemeral({ channel: meta.canal, user: body.user.id, thread_ts: meta.ts || undefined, text: ERRO_GERAL })
+          .catch((e2) => log(`ponte-slack: resposta de erro falhou: ${String(e2)}`));
+      }
     }
   });
 
