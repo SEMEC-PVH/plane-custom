@@ -24,6 +24,11 @@ e link; nunca descrição nem texto de comentário.
 | `EMAILS_JSON`          | opcional: `{"email-no-plane":"email-no-slack"}` para e-mails distintos |
 | `PORTA`                | porta HTTP (padrão `3000`); `GET /saude` responde 200                  |
 
+Na stack, o Plane entrega os webhooks em `http://ponte-slack.internal:3000/plane/webhook` (o
+serviço tem o apelido de rede `ponte-slack.internal`, porque o Plane recusa endereço sem ponto).
+Enquanto a ponte ainda não conseguiu falar com o Plane e o Slack, `GET /saude` e o webhook
+respondem 503 (o Plane tenta de novo) e a inicialização é repetida em segundo plano.
+
 ## Desenvolvimento
 
 ```sh

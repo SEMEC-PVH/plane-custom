@@ -52,14 +52,23 @@ atalho de mensagem), `im:write`, `users:read`, `users:read.email`, `incoming-web
 ## 4. Criar o webhook do workspace no Plane
 
 1. Como administrador: **Configurações do workspace → Webhooks → Adicionar webhook**.
-2. URL: `http://ponte-slack:3000/plane/webhook`.
+2. URL: `http://ponte-slack.internal:3000/plane/webhook`. O formulário do Plane recusa endereço
+   sem ponto ("Enter a valid URL"); por isso a stack dá ao serviço o apelido
+   `ponte-slack.internal`.
 3. Eventos: marque **Issues** e **Comentários de issue**. Deixe projetos, ciclos e módulos
    desmarcados.
 4. Copie o **segredo** que o Plane mostra ao criar: é o `PLANE_WEBHOOK_SECRET` (Infisical e
    painel de variáveis da stack).
-5. O Plane bloqueia webhooks para endereços internos. A stack já libera `ponte-slack` por
-   padrão (`WEBHOOK_ALLOWED_HOSTS`); se essa variável estiver definida no painel, inclua
-   `ponte-slack` nela.
+5. O Plane bloqueia webhooks para endereços internos. A stack já libera `ponte-slack.internal`
+   por padrão (`WEBHOOK_ALLOWED_HOSTS`); se essa variável estiver definida no painel, inclua
+   `ponte-slack.internal` nela.
+
+**Se os avisos pararem de chegar:** quando a ponte fica fora do ar, o Plane tenta de novo cada
+entrega 5 vezes (com intervalos de até 10 minutos) e, se todas falharem, **desativa o webhook**
+sozinho. Depois de a ponte voltar (`GET /saude` responde `ok`), reative: **Configurações do
+workspace → Webhooks** (`/semec/settings/webhooks`) → ligue de novo a chave ao lado do webhook
+da ponte (ou abra o webhook e marque-o como ativo). Os eventos do período em que ficou
+desativado não são reenviados.
 
 Variáveis da stack para a ponte: `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `PLANE_API_KEY`,
 `PLANE_WEBHOOK_SECRET`, `PLANE_WORKSPACE` (padrão `semec`), `WEB_URL` (endereço do Plane, usado

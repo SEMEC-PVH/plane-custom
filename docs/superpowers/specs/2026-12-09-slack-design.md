@@ -142,10 +142,12 @@ endpoint HTTP para os webhooks do Plane.
 
 - Serviço `ponte-slack` no `deployments/semec/docker-compose.yml`, na mesma rede da stack:
   chama a API do Plane por dentro (`http://api:8000`) e recebe o webhook em
-  `http://ponte-slack:<porta>/plane/webhook`.
+  `http://ponte-slack.internal:<porta>/plane/webhook`. O serviço ganha o apelido de rede
+  `ponte-slack.internal` porque o formulário de webhook do Plane recusa endereço sem ponto.
 - O Plane bloqueia webhooks para endereços internos (proteção contra SSRF). Liberar com a
-  variável `WEBHOOK_ALLOWED_HOSTS=ponte-slack` no `api` e no `worker`, no painel de variáveis
-  da stack. É configuração, não código.
+  variável `WEBHOOK_ALLOWED_HOSTS=ponte-slack.internal` no `api` e no `worker` (padrão no
+  compose; se a variável for definida no painel da stack, incluir esse nome). É configuração,
+  não código.
 - Imagem `git.portovelho.ro.gov.br/semec/plane-ponte-slack:<versão>`, montada com
   `git -c core.autocrlf=false archive ... <ref>:integracoes/ponte-slack | docker build`, como
   as outras.

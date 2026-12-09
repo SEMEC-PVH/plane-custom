@@ -59,7 +59,7 @@ x-app-env: &app-env
   MINIO_ENDPOINT_SSL: ${MINIO_ENDPOINT_SSL:-0}
   LIVE_SERVER_SECRET_KEY: ${LIVE_SERVER_SECRET_KEY}
   WEBHOOK_ALLOWED_IPS: ${WEBHOOK_ALLOWED_IPS:-}
-  WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-ponte-slack}
+  WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-ponte-slack.internal}
 
 services:
   web:
@@ -172,10 +172,11 @@ services:
       - plane-db
       - plane-redis
 
-  # Comment this if you already have a database running
   ponte-slack:
     # SEMEC: ponte Plane <-> Slack (integracoes/ponte-slack). Sem porta publicada: o Plane chama
-    # http://ponte-slack:3000/plane/webhook por dentro da stack e o Slack é acessado por Socket Mode.
+    # http://ponte-slack.internal:3000/plane/webhook por dentro da stack e o Slack é acessado por
+    # Socket Mode. O apelido com ponto existe porque o formulário de webhook do Plane recusa
+    # endereço sem ponto ("Enter a valid URL").
     image: git.portovelho.ro.gov.br/semec/plane-ponte-slack:${PONTE_SLACK_RELEASE:-0.1.0}
     restart: unless-stopped
     environment:
@@ -188,9 +189,14 @@ services:
       PLANE_WEBHOOK_SECRET: ${PLANE_WEBHOOK_SECRET}
       EMAILS_JSON: ${EMAILS_JSON:-}
       PORTA: 3000
+    networks:
+      default:
+        aliases:
+          - ponte-slack.internal
     depends_on:
       - api
 
+  # Comment this if you already have a database running
   plane-db:
     image: postgres:15.7-alpine
     command: postgres -c 'max_connections=1000'
