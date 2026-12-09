@@ -37,11 +37,28 @@ test("descricaoHtml escapa texto e permalink, quebras viram <br>", () => {
   assert.ok(h.includes('<p>Criada por Ana, via Slack: <a href="https://s/x?a=1&amp;b=2">mensagem original</a></p>'));
 });
 
-function montar(opts: { falha?: boolean; membros?: unknown[] }) {
+function montar(opts: {
+  falha?: boolean;
+  membros?: unknown[];
+  getFalha?: boolean;
+  postDevolve?: (mandados: string[]) => string[];
+  semSequencia?: boolean;
+}) {
   const { fn, chamadas } = fetchFalso((c: Chamada) => {
     if (opts.falha) return { status: 500, corpo: {} };
     if (c.url.endsWith("/members/")) return { corpo: opts.membros ?? [ANA] };
-    if (c.metodo === "POST") return { corpo: { id: "i9" } };
+    if (c.metodo === "POST") {
+      const mandados = (c.corpo as { assignees: string[] }).assignees;
+      return {
+        status: 201,
+        corpo: {
+          id: "i9",
+          ...(opts.semSequencia ? {} : { sequence_id: 42 }),
+          assignees: (opts.postDevolve ?? ((x) => x))(mandados),
+        },
+      };
+    }
+    if (opts.getFalha) return { status: 500, corpo: {} };
     return {
       corpo: {
         id: "i9",
@@ -97,4 +114,37 @@ test("descricaoHtml sem permalink: linha de origem sem link", () => {
   const h = descricaoHtml("x", "Ana", "");
   assert.ok(h.includes("<p>Criada por Ana, via Slack</p>"));
   assert.ok(!h.includes("<a "));
+});
+
+test("responsável fora do projeto: o Plane descarta, a issue sai e a mensagem avisa", async () => {
+  const { api } = montar({ postDevolve: () => [] });
+  const r = await criarIssueDaMensagem({ ...DADOS, responsavelEmailSlack: "ana@x.gov" }, { api, cfg });
+  assert.equal(r.ok, true);
+  assert.match(r.mensagem, /SISC-42 criada/);
+  assert.match(r.mensagem, /Ficou sem responsável: ana@x\.gov não é membro do projeto SISC no Plane\./);
+});
+
+test("responsável sem e-mail no Slack (bot): cria sem responsável e diz", async () => {
+  const { api, chamadas } = montar({});
+  const r = await criarIssueDaMensagem({ ...DADOS, responsavelSemEmail: true }, { api, cfg });
+  assert.equal(r.ok, true);
+  const post = chamadas.find((c) => c.metodo === "POST")!;
+  assert.deepEqual((post.corpo as { assignees: string[] }).assignees, []);
+  assert.match(r.mensagem, /Ficou sem responsável: não consegui o e-mail da pessoa escolhida no Slack/);
+});
+
+test("depois do POST nada relê a issue: GET quebrado não vira falha", async () => {
+  const { api, chamadas } = montar({ getFalha: true });
+  const r = await criarIssueDaMensagem(DADOS, { api, cfg });
+  assert.equal(r.ok, true);
+  const iPost = chamadas.findIndex((c) => c.metodo === "POST");
+  assert.equal(chamadas.slice(iPost + 1).length, 0);
+});
+
+test("POST sem sequence_id: mensagem com link pelo id, sem 'tente de novo'", async () => {
+  const { api } = montar({ semSequencia: true });
+  const r = await criarIssueDaMensagem(DADOS, { api, cfg });
+  assert.equal(r.ok, true);
+  assert.match(r.mensagem, /https:\/\/plane\.exemplo\/semec\/projects\/p1\/issues\/i9/);
+  assert.doesNotMatch(r.mensagem, /tente de novo/i);
 });

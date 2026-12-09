@@ -1,4 +1,4 @@
-import { emailPlaneDe, type Config } from "../config.ts";
+import { emailPlaneDe, projetoPorId, type Config } from "../config.ts";
 import type { RefIssue } from "../avisos.ts";
 import type { PlaneApi } from "../plane/api.ts";
 
@@ -49,6 +49,7 @@ export async function pegarPraMim(
 ): Promise<Resultado> {
   try {
     const { api, cfg } = deps;
+    const log = deps.log ?? console.error;
     const emailPlane = emailPlaneDe(cfg, quem.emailSlack);
     const pessoa = (await api.membros()).find((m) => m.email?.toLowerCase() === emailPlane);
     if (!pessoa) {
@@ -56,6 +57,14 @@ export async function pegarPraMim(
         ok: false,
         mensagem: `Seu e-mail (${quem.emailSlack}) não tem conta no Plane. Peça para entrar no workspace e tente de novo.`,
       };
+    }
+
+    // O PATCH do Plane descarta, sem erro, responsáveis que não são membros ativos do projeto
+    // com papel de membro ou admin (role >= 15). Confere antes, para não escrever nada à toa.
+    const membro = (await api.membrosDoProjeto(ref.projectId)).find((m) => m.id === pessoa.id);
+    if (!membro || membro.is_active !== true || !(membro.role >= 15)) {
+      const projeto = projetoPorId(cfg, ref.projectId)?.identificador ?? ref.projectId;
+      return { ok: false, mensagem: `Você não é membro do projeto ${projeto} no Plane; peça para te adicionarem.` };
     }
 
     const issue = await api.issue(ref);
@@ -81,11 +90,30 @@ export async function pegarPraMim(
     }
     if (estadoNovo) dados.state = estadoNovo;
 
-    await api.alterarIssue(ref, dados);
+    // Corrida inerente: entre o GET acima e este PATCH alguém pode mudar os responsáveis no Plane;
+    // como a API substitui a lista inteira, uma mudança feita nesse intervalo se perde. A API
+    // pública não tem "acrescentar responsável" nem controle de versão, então fica assim.
+    const gravada = await api.alterarIssue(ref, dados);
+    if (dados.assignees) {
+      const ficaram = new Set(gravada.assignees ?? []);
+      for (const id of atuais) {
+        if (!ficaram.has(id))
+          log(`ponte-slack: o Plane tirou ${id} dos responsáveis da issue ${ref.issueId} ao gravar`);
+      }
+      if (!ficaram.has(pessoa.id)) {
+        log(`ponte-slack: ${pessoa.id} não ficou entre os responsáveis da issue ${ref.issueId} depois do PATCH`);
+        return {
+          ok: false,
+          mensagem: estadoNovo
+            ? "O Plane não registrou você como responsável desta issue (o estado pode ter mudado). Confira no Plane."
+            : "O Plane não registrou você como responsável desta issue. Confira no Plane.",
+        };
+      }
+    }
     try {
       await api.comentar(ref, `<p>${escapar(quem.nome)} pegou esta issue pelo Slack.</p>`);
     } catch (e) {
-      (deps.log ?? console.error)(`ponte-slack: comentário de "pegar" falhou: ${String(e)}`);
+      log(`ponte-slack: comentário de "pegar" falhou: ${String(e)}`);
     }
     return {
       ok: true,

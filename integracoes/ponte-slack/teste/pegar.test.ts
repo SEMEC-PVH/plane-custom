@@ -24,6 +24,10 @@ function montar(opts: {
   falha?: boolean;
   semLista?: boolean;
   comentarioFalha?: boolean;
+  /** Membros do projeto (project-members-lite); padrão: ANA e BRUNO ativos. */
+  membrosProjeto?: unknown[];
+  /** Ids que o PATCH devolve em assignees; padrão: o que foi mandado. */
+  patchDevolve?: (mandados: string[]) => string[];
 }) {
   const grupoNome: Record<string, string> = {
     backlog: "Backlog",
@@ -33,10 +37,26 @@ function montar(opts: {
   };
   const { fn, chamadas } = fetchFalso((c: Chamada) => {
     if (opts.falha) return { status: 500, corpo: {} };
+    if (c.url.includes("/project-members-lite/"))
+      return {
+        corpo: {
+          results: opts.membrosProjeto ?? [
+            { ...ANA, role: 20, is_active: true },
+            { ...BRUNO, role: 15, is_active: true },
+          ],
+          next_page_results: false,
+        },
+      };
     if (c.url.endsWith("/members/")) return { corpo: MEMBROS };
     if (c.url.endsWith("/states/")) return { corpo: { results: opts.estados ?? ESTADOS } };
     if (opts.comentarioFalha && c.url.endsWith("/comments/")) return { status: 500, corpo: {} };
-    if (c.metodo === "GET" || c.metodo === "PATCH")
+    const atuais = (opts.assignees as { id?: string }[]).map((a) => a?.id).filter((x): x is string => !!x);
+    if (c.metodo === "PATCH") {
+      const mandados = (c.corpo as { assignees?: string[] }).assignees ?? atuais;
+      // O PATCH da API pública devolve assignees como lista de ids.
+      return { corpo: { id: "i1", sequence_id: 7, assignees: (opts.patchDevolve ?? ((x) => x))(mandados) } };
+    }
+    if (c.metodo === "GET")
       return {
         corpo: {
           id: "i1",
@@ -182,4 +202,38 @@ test("nome é escapado no comentário", async () => {
   await pegarPraMim(REF, { emailSlack: "bruno@x.gov", nome: "<b>&" }, m.deps);
   const com = m.chamadas.find((c) => c.url.endsWith("/comments/"))!;
   assert.match((com.corpo as { comment_html: string }).comment_html, /&lt;b&gt;&amp; pegou/);
+});
+
+test("quem não é membro ativo do projeto: nada é escrito e a mensagem pede para adicionar", async () => {
+  for (const membrosProjeto of [
+    [{ ...ANA, role: 20, is_active: true }],
+    [{ ...BRUNO, role: 15, is_active: false }],
+    [{ ...BRUNO, role: 5, is_active: true }],
+  ]) {
+    const m = montar({ grupo: "backlog", assignees: [ANA], membrosProjeto });
+    // oxlint-disable-next-line no-await-in-loop -- um caso por vez, para ler o erro
+    const r = await pegarPraMim(REF, QUEM, m.deps);
+    assert.equal(r.ok, false);
+    assert.equal(r.mensagem, "Você não é membro do projeto SISC no Plane; peça para te adicionarem.");
+    assert.equal(escritas(m.chamadas).length, 0);
+    assert.equal(m.suprimidos.length, 0);
+    assert.ok(m.chamadas.some((c) => c.url.includes("/projects/p1/project-members-lite/")));
+  }
+});
+
+test("PATCH devolve responsáveis sem quem clicou: ok false, sem Pronto e sem comentário", async () => {
+  const m = montar({ grupo: "backlog", assignees: [ANA], patchDevolve: (x) => x.filter((id) => id !== "ub") });
+  const r = await pegarPraMim(REF, QUEM, m.deps);
+  assert.equal(r.ok, false);
+  assert.doesNotMatch(r.mensagem, /Pronto/);
+  assert.match(r.mensagem, /não registrou você como responsável/);
+  assert.equal(m.chamadas.filter((c) => c.url.endsWith("/comments/")).length, 0);
+  assert.ok(m.logs.some((l) => /não ficou entre os responsáveis/.test(l)));
+});
+
+test("PATCH derruba um colega: segue ok e registra no log", async () => {
+  const m = montar({ grupo: "started", assignees: [ANA], patchDevolve: (x) => x.filter((id) => id !== "ua") });
+  const r = await pegarPraMim(REF, QUEM, m.deps);
+  assert.equal(r.ok, true);
+  assert.ok(m.logs.some((l) => /ua/.test(l) && /tirou/.test(l)));
 });

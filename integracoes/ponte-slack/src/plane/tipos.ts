@@ -8,6 +8,15 @@ export interface PessoaPlane {
   last_name?: string;
 }
 
+/** Item de `project-members-lite`: papel 5 = convidado, 15 = membro, 20 = admin. */
+export interface MembroProjeto {
+  id: string;
+  email?: string;
+  display_name?: string;
+  role: number;
+  is_active: boolean;
+}
+
 export interface EstadoPlane {
   id: string;
   name: string;

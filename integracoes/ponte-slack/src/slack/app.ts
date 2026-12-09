@@ -28,7 +28,17 @@ async function pessoa(client: WebClient, userId: string): Promise<{ email: strin
 }
 
 export function criarApp(cfg: Config, deps: DepsApp): App {
-  const app = new App({ token: cfg.slackBotToken, appToken: cfg.slackAppToken, socketMode: true });
+  const app = new App({
+    token: cfg.slackBotToken,
+    appToken: cfg.slackAppToken,
+    socketMode: true,
+    // O padrão do WebClient tenta de novo por ~30 min; com o Slack fora, os avisos ficariam presos.
+    clientOptions: { retryConfig: { retries: 2 } },
+    // Com a verificação ligada, o Bolt chama auth.test já no construtor e, se o Slack estiver fora,
+    // a rejeição sem tratamento derruba o processo (e fica guardada para sempre). Quem confere o
+    // token é a inicialização em index.ts, com novas tentativas.
+    tokenVerificationEnabled: false,
+  });
   const { api, log } = deps;
 
   // Atalho de mensagem "Criar issue no Plane": abre o formulário.
@@ -57,6 +67,16 @@ export function criarApp(cfg: Config, deps: DepsApp): App {
   app.view(CALLBACK_MODAL, async ({ ack, view, body, client }) => {
     await ack();
     let meta: Metadados | undefined;
+    const efemero = (texto: string) => {
+      if (!meta) return Promise.resolve();
+      return client.chat
+        .postEphemeral({ channel: meta.canal, user: body.user.id, thread_ts: meta.ts || undefined, text: texto })
+        .then(
+          () => undefined,
+          (e2) => log(`ponte-slack: resposta efêmera falhou: ${String(e2)}`)
+        );
+    };
+    let r: Awaited<ReturnType<typeof criarIssueDaMensagem>>;
     try {
       meta = JSON.parse(view.private_metadata) as Metadados;
       const v = view.state.values;
@@ -65,7 +85,17 @@ export function criarApp(cfg: Config, deps: DepsApp): App {
       if (!projectId || !titulo) throw new Error("Formulário sem projeto ou título");
       const autor = await pessoa(client, body.user.id);
       const responsavelId = v.responsavel?.responsavel?.selected_user;
-      const responsavelEmailSlack = responsavelId ? (await pessoa(client, responsavelId)).email : undefined;
+      let responsavelEmailSlack: string | undefined;
+      let responsavelSemEmail = false;
+      if (responsavelId) {
+        // Bot ou conta sem e-mail: a issue sai sem responsável, e a resposta diz isso.
+        try {
+          responsavelEmailSlack = (await pessoa(client, responsavelId)).email;
+        } catch (e) {
+          log(`ponte-slack: responsável escolhido sem e-mail no Slack: ${String(e)}`);
+          responsavelSemEmail = true;
+        }
+      }
       // O permalink é resolvido aqui, e não ao abrir o modal, para não gastar a janela do trigger_id.
       // Sem permalink a issue sai igual, só sem o link da mensagem original.
       let permalink = meta.permalink;
@@ -76,20 +106,30 @@ export function criarApp(cfg: Config, deps: DepsApp): App {
           log(`ponte-slack: permalink da mensagem indisponível: ${String(e)}`);
         }
       }
-      const r = await criarIssueDaMensagem(
-        { projectId, titulo, texto: meta.texto, permalink, autor: autor.nome, responsavelEmailSlack },
+      r = await criarIssueDaMensagem(
+        {
+          projectId,
+          titulo,
+          texto: meta.texto,
+          permalink,
+          autor: autor.nome,
+          responsavelEmailSlack,
+          responsavelSemEmail,
+        },
         { api, cfg, log }
       );
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- é o WebClient do Slack, não window.postMessage
-      await client.chat.postMessage({ channel: meta.canal, thread_ts: meta.ts || undefined, text: r.mensagem });
     } catch (e) {
       log(`ponte-slack: criar issue pelo formulário falhou: ${String(e)}`);
-      if (meta) {
-        await client.chat
-          .postEphemeral({ channel: meta.canal, user: body.user.id, thread_ts: meta.ts || undefined, text: ERRO_GERAL })
-          .catch((e2) => log(`ponte-slack: resposta de erro falhou: ${String(e2)}`));
-      }
+      await efemero(ERRO_GERAL);
+      return;
     }
+    // Falha na criação: só quem pediu fica sabendo.
+    if (!r.ok) {
+      await efemero(r.mensagem);
+      return;
+    }
+    // A issue existe: a resposta não pode virar "tente de novo".
+    await avisarCriacao(client.chat, { canal: meta.canal, ts: meta.ts, usuario: body.user.id }, r.mensagem, log);
   });
 
   // Botão "Pegar pra mim" das mensagens de issue.
@@ -113,6 +153,33 @@ export function criarApp(cfg: Config, deps: DepsApp): App {
   });
 
   return app;
+}
+
+type Postar = { postMessage(args: { channel: string; thread_ts?: string; text: string }): Promise<unknown> };
+
+/**
+ * Publica o resultado de uma criação: na conversa da mensagem; se não der (canal sem o bot,
+ * mensagem apagada...), em mensagem privada para quem criou; se nem isso, só no log. Nunca lança.
+ */
+export async function avisarCriacao(
+  chat: Postar,
+  destino: { canal: string; ts: string; usuario: string },
+  texto: string,
+  log: (msg: string) => void
+): Promise<void> {
+  try {
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- é o WebClient do Slack, não window.postMessage
+    await chat.postMessage({ channel: destino.canal, thread_ts: destino.ts || undefined, text: texto });
+    return;
+  } catch (e) {
+    log(`ponte-slack: resposta na conversa falhou, mandando em privado: ${String(e)}`);
+  }
+  try {
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- é o WebClient do Slack, não window.postMessage
+    await chat.postMessage({ channel: destino.usuario, text: texto });
+  } catch (e) {
+    log(`ponte-slack: issue criada, mas não consegui avisar ${destino.usuario}: ${String(e)} — ${texto}`);
+  }
 }
 
 /** `users.lookupByEmail` com cache de 10 minutos; e-mail sem conta no Slack vira `undefined`. */
