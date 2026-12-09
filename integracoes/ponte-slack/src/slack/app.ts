@@ -67,10 +67,15 @@ export function criarApp(cfg: Config, deps: DepsApp): App {
       const responsavelId = v.responsavel?.responsavel?.selected_user;
       const responsavelEmailSlack = responsavelId ? (await pessoa(client, responsavelId)).email : undefined;
       // O permalink é resolvido aqui, e não ao abrir o modal, para não gastar a janela do trigger_id.
-      const permalink =
-        meta.permalink ||
-        (await client.chat.getPermalink({ channel: meta.canal, message_ts: meta.ts })).permalink ||
-        "";
+      // Sem permalink a issue sai igual, só sem o link da mensagem original.
+      let permalink = meta.permalink;
+      if (!permalink) {
+        try {
+          permalink = (await client.chat.getPermalink({ channel: meta.canal, message_ts: meta.ts })).permalink ?? "";
+        } catch (e) {
+          log(`ponte-slack: permalink da mensagem indisponível: ${String(e)}`);
+        }
+      }
       const r = await criarIssueDaMensagem(
         { projectId, titulo, texto: meta.texto, permalink, autor: autor.nome, responsavelEmailSlack },
         { api, cfg, log }

@@ -14,10 +14,10 @@ export function tituloDe(texto: string): string {
 
 export function descricaoHtml(texto: string, autor: string, permalink: string): string {
   const corpo = escapar(texto).replace(/\r?\n/g, "<br>");
-  return (
-    `<p>${corpo}</p>` +
-    `<p>Criada por ${escapar(autor)}, via Slack: <a href="${escapar(permalink).replace(/"/g, "&quot;")}">mensagem original</a></p>`
-  );
+  const origem = permalink
+    ? `<p>Criada por ${escapar(autor)}, via Slack: <a href="${escapar(permalink).replace(/"/g, "&quot;")}">mensagem original</a></p>`
+    : `<p>Criada por ${escapar(autor)}, via Slack</p>`;
+  return `<p>${corpo}</p>` + origem;
 }
 
 export async function criarIssueDaMensagem(

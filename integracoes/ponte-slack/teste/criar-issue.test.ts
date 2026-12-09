@@ -92,3 +92,9 @@ test("Plane fora: ok false sem vazar erro", async () => {
   assert.match(r.mensagem, /Não consegui falar com o Plane/);
   assert.equal(logs.length, 1);
 });
+
+test("descricaoHtml sem permalink: linha de origem sem link", () => {
+  const h = descricaoHtml("x", "Ana", "");
+  assert.ok(h.includes("<p>Criada por Ana, via Slack</p>"));
+  assert.ok(!h.includes("<a "));
+});
