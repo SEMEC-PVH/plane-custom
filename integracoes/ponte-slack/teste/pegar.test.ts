@@ -17,7 +17,14 @@ const ESTADOS = [
 ];
 const QUEM = { emailSlack: "Bruno@x.gov", nome: "Bruno" };
 
-function montar(opts: { grupo: string; assignees: unknown[]; estados?: unknown[]; falha?: boolean }) {
+function montar(opts: {
+  grupo: string;
+  assignees: unknown[];
+  estados?: unknown[];
+  falha?: boolean;
+  semLista?: boolean;
+  comentarioFalha?: boolean;
+}) {
   const grupoNome: Record<string, string> = {
     backlog: "Backlog",
     unstarted: "A fazer",
@@ -28,6 +35,7 @@ function montar(opts: { grupo: string; assignees: unknown[]; estados?: unknown[]
     if (opts.falha) return { status: 500, corpo: {} };
     if (c.url.endsWith("/members/")) return { corpo: MEMBROS };
     if (c.url.endsWith("/states/")) return { corpo: { results: opts.estados ?? ESTADOS } };
+    if (opts.comentarioFalha && c.url.endsWith("/comments/")) return { status: 500, corpo: {} };
     if (c.metodo === "GET" || c.metodo === "PATCH")
       return {
         corpo: {
@@ -37,21 +45,23 @@ function montar(opts: { grupo: string; assignees: unknown[]; estados?: unknown[]
           project: "p1",
           priority: "none",
           state: { id: "sx", name: grupoNome[opts.grupo], group: opts.grupo },
-          assignees: opts.assignees,
+          assignees: opts.semLista ? undefined : opts.assignees,
         },
       };
     return { corpo: {} };
   });
   const suprimidos: string[] = [];
+  const logs: string[] = [];
   const api = new PlaneApi(cfg, fn);
   const deps = {
     api,
     cfg,
+    log: (m: string) => void logs.push(m),
     suprimir: (i: string, p: string) => {
       suprimidos.push(`${i}:${p}@${chamadas.length}`);
     },
   };
-  return { chamadas, suprimidos, deps };
+  return { chamadas, suprimidos, deps, logs };
 }
 const escritas = (cs: Chamada[]) => cs.filter((c) => c.metodo !== "GET");
 
@@ -132,4 +142,44 @@ test("supressor expira depois de 120 s", () => {
   assert.equal(s.suprimido("i1", "u1"), true);
   t += 2;
   assert.equal(s.suprimido("i1", "u1"), false);
+});
+
+test("assignees ausente ou sem id: falha fechado, sem escrita", async () => {
+  const m = montar({ grupo: "started", assignees: [], semLista: true });
+  const r = await pegarPraMim(REF, QUEM, m.deps);
+  assert.equal(r.ok, false);
+  assert.match(r.mensagem, /Não consegui falar com o Plane/);
+  assert.equal(escritas(m.chamadas).length, 0);
+  const m2 = montar({ grupo: "started", assignees: [{ email: "x" }] });
+  const r2 = await pegarPraMim(REF, QUEM, m2.deps);
+  assert.equal(r2.ok, false);
+  assert.equal(escritas(m2.chamadas).length, 0);
+});
+
+test("PATCH ok e comentário 500: ok true, sem reler a issue", async () => {
+  const m = montar({ grupo: "started", assignees: [], comentarioFalha: true });
+  const r = await pegarPraMim(REF, QUEM, m.deps);
+  assert.equal(r.ok, true);
+  assert.match(r.mensagem, /Pronto/);
+  assert.equal(m.logs.length, 1);
+  const iPatch = m.chamadas.findIndex((c) => c.metodo === "PATCH");
+  assert.equal(m.chamadas.slice(iPatch + 1).filter((c) => c.metodo === "GET").length, 0);
+});
+
+test("fetch lança: ok false, erro só no log", async () => {
+  const logs: string[] = [];
+  const api = new PlaneApi(cfg, (async () => {
+    throw new Error("segredo-interno");
+  }) as typeof fetch);
+  const r = await pegarPraMim(REF, QUEM, { api, cfg, suprimir: () => {}, log: (x) => void logs.push(x) });
+  assert.equal(r.ok, false);
+  assert.doesNotMatch(r.mensagem, /segredo-interno/);
+  assert.match(logs[0], /segredo-interno/);
+});
+
+test("nome é escapado no comentário", async () => {
+  const m = montar({ grupo: "started", assignees: [] });
+  await pegarPraMim(REF, { emailSlack: "bruno@x.gov", nome: "<b>&" }, m.deps);
+  const com = m.chamadas.find((c) => c.url.endsWith("/comments/"))!;
+  assert.match((com.corpo as { comment_html: string }).comment_html, /&lt;b&gt;&amp; pegou/);
 });

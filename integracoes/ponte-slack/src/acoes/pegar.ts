@@ -40,7 +40,12 @@ function escapar(t: string): string {
 export async function pegarPraMim(
   ref: RefIssue,
   quem: { emailSlack: string; nome: string },
-  deps: { api: PlaneApi; cfg: Config; suprimir: (issueId: string, pessoaId: string) => void }
+  deps: {
+    api: PlaneApi;
+    cfg: Config;
+    suprimir: (issueId: string, pessoaId: string) => void;
+    log?: (msg: string) => void;
+  }
 ): Promise<Resultado> {
   try {
     const { api, cfg } = deps;
@@ -54,7 +59,11 @@ export async function pegarPraMim(
     }
 
     const issue = await api.issue(ref);
-    const atuais = (issue.assignees ?? []).map((a) => a.id);
+    // Falha fechado: sem a lista de responsáveis confiável, um PATCH poderia remover colegas.
+    if (!Array.isArray(issue.assignees) || issue.assignees.some((a) => typeof a?.id !== "string")) {
+      throw new Error("Resposta do Plane sem a lista de responsáveis");
+    }
+    const atuais = issue.assignees.map((a) => a.id);
     const jaResponsavel = atuais.includes(pessoa.id);
 
     let estadoNovo: string | undefined;
@@ -72,13 +81,18 @@ export async function pegarPraMim(
     }
     if (estadoNovo) dados.state = estadoNovo;
 
-    await api.atualizarIssue(ref, dados);
-    await api.comentar(ref, `<p>${escapar(quem.nome)} pegou esta issue pelo Slack.</p>`);
+    await api.alterarIssue(ref, dados);
+    try {
+      await api.comentar(ref, `<p>${escapar(quem.nome)} pegou esta issue pelo Slack.</p>`);
+    } catch (e) {
+      (deps.log ?? console.error)(`ponte-slack: comentário de "pegar" falhou: ${String(e)}`);
+    }
     return {
       ok: true,
       mensagem: estadoNovo ? "Pronto: a issue está com você e em andamento." : "Pronto: a issue está com você.",
     };
-  } catch {
+  } catch (e) {
+    (deps.log ?? console.error)(`ponte-slack: pegar pra mim falhou: ${String(e)}`);
     return { ok: false, mensagem: "Não consegui falar com o Plane agora. Tente de novo em instantes." };
   }
 }

@@ -79,9 +79,13 @@ export class PlaneApi {
     return this.issue({ projectId, issueId: criada.id });
   }
 
-  /** Na API pública `assignees` substitui a lista inteira: quem chama manda a união. */
-  async atualizarIssue(ref: RefIssue, dados: { assignees?: string[]; state?: string }): Promise<IssuePlane> {
+  /** Na API pública `assignees` substitui a lista inteira: quem chama manda a união. Não relê a issue. */
+  async alterarIssue(ref: RefIssue, dados: { assignees?: string[]; state?: string }): Promise<void> {
     await this.chamar("PATCH", `/projects/${ref.projectId}/issues/${ref.issueId}/`, dados);
+  }
+
+  async atualizarIssue(ref: RefIssue, dados: { assignees?: string[]; state?: string }): Promise<IssuePlane> {
+    await this.alterarIssue(ref, dados);
     return this.issue(ref);
   }
 
