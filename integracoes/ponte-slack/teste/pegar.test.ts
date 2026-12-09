@@ -1,0 +1,135 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PlaneApi } from "../src/plane/api.ts";
+import { criarSupressor, pegarPraMim } from "../src/acoes/pegar.ts";
+import { cfg, fetchFalso, type Chamada } from "./ajuda.ts";
+
+const REF = { projectId: "p1", issueId: "i1" };
+const ANA = { id: "ua", email: "ana@x.gov", display_name: "ana" };
+const BRUNO = { id: "ub", email: "bruno@x.gov", display_name: "bruno" };
+const MEMBROS = [ANA, BRUNO];
+const ESTADOS = [
+  { id: "s0", name: "Backlog", group: "backlog" },
+  { id: "s1", name: "A fazer", group: "unstarted" },
+  { id: "s2", name: "Revisando", group: "started" },
+  { id: "s3", name: "Em andamento", group: "started" },
+  { id: "s4", name: "Concluído", group: "completed" },
+];
+const QUEM = { emailSlack: "Bruno@x.gov", nome: "Bruno" };
+
+function montar(opts: { grupo: string; assignees: unknown[]; estados?: unknown[]; falha?: boolean }) {
+  const grupoNome: Record<string, string> = {
+    backlog: "Backlog",
+    unstarted: "A fazer",
+    started: "Em andamento",
+    completed: "Concluído",
+  };
+  const { fn, chamadas } = fetchFalso((c: Chamada) => {
+    if (opts.falha) return { status: 500, corpo: {} };
+    if (c.url.endsWith("/members/")) return { corpo: MEMBROS };
+    if (c.url.endsWith("/states/")) return { corpo: { results: opts.estados ?? ESTADOS } };
+    if (c.metodo === "GET" || c.metodo === "PATCH")
+      return {
+        corpo: {
+          id: "i1",
+          name: "T",
+          sequence_id: 7,
+          project: "p1",
+          priority: "none",
+          state: { id: "sx", name: grupoNome[opts.grupo], group: opts.grupo },
+          assignees: opts.assignees,
+        },
+      };
+    return { corpo: {} };
+  });
+  const suprimidos: string[] = [];
+  const api = new PlaneApi(cfg, fn);
+  const deps = {
+    api,
+    cfg,
+    suprimir: (i: string, p: string) => {
+      suprimidos.push(`${i}:${p}@${chamadas.length}`);
+    },
+  };
+  return { chamadas, suprimidos, deps };
+}
+const escritas = (cs: Chamada[]) => cs.filter((c) => c.metodo !== "GET");
+
+test("pegar sem conta no Plane", async () => {
+  const m = montar({ grupo: "backlog", assignees: [] });
+  const r = await pegarPraMim(REF, { emailSlack: "ninguem@x.gov", nome: "Zé" }, m.deps);
+  assert.equal(r.ok, false);
+  assert.match(r.mensagem, /não tem conta no Plane/);
+  assert.equal(escritas(m.chamadas).length, 0);
+});
+
+test("pegar acrescenta sem remover", async () => {
+  const m = montar({ grupo: "started", assignees: [ANA] });
+  const r = await pegarPraMim(REF, QUEM, m.deps);
+  assert.equal(r.ok, true);
+  const patch = m.chamadas.find((c) => c.metodo === "PATCH")!;
+  assert.deepEqual(patch.corpo, { assignees: ["ua", "ub"] });
+});
+
+test("pegar issue em backlog muda para Em andamento", async () => {
+  const m = montar({ grupo: "backlog", assignees: [] });
+  await pegarPraMim(REF, QUEM, m.deps);
+  const patch = m.chamadas.find((c) => c.metodo === "PATCH")!;
+  assert.deepEqual(patch.corpo, { assignees: ["ub"], state: "s3" });
+});
+
+test("sem Em andamento usa o 1º estado started", async () => {
+  const m = montar({ grupo: "unstarted", assignees: [], estados: ESTADOS.filter((e) => e.id !== "s3") });
+  await pegarPraMim(REF, QUEM, m.deps);
+  const patch = m.chamadas.find((c) => c.metodo === "PATCH")!;
+  assert.equal((patch.corpo as { state: string }).state, "s2");
+});
+
+for (const grupo of ["started", "completed"]) {
+  test(`issue já ${grupo} não manda state`, async () => {
+    const m = montar({ grupo, assignees: [] });
+    await pegarPraMim(REF, QUEM, m.deps);
+    const patch = m.chamadas.find((c) => c.metodo === "PATCH")!;
+    assert.deepEqual(patch.corpo, { assignees: ["ub"] });
+  });
+}
+
+test("quem já é responsável e issue já em andamento: nenhum PATCH", async () => {
+  const m = montar({ grupo: "started", assignees: [BRUNO] });
+  const r = await pegarPraMim(REF, QUEM, m.deps);
+  assert.deepEqual(r.ok, true);
+  assert.match(r.mensagem, /já estava com você/);
+  assert.equal(escritas(m.chamadas).length, 0);
+  assert.equal(m.suprimidos.length, 0);
+});
+
+test("pegar comenta e suprime antes do PATCH", async () => {
+  const m = montar({ grupo: "started", assignees: [] });
+  await pegarPraMim(REF, QUEM, m.deps);
+  assert.equal(m.suprimidos.length, 1);
+  assert.match(m.suprimidos[0], /^i1:ub@/);
+  const idxPatch = m.chamadas.findIndex((c) => c.metodo === "PATCH");
+  assert.equal(Number(m.suprimidos[0].split("@")[1]), idxPatch);
+  const com = m.chamadas.find((c) => c.url.endsWith("/issues/i1/comments/"))!;
+  assert.equal(com.metodo, "POST");
+  assert.match((com.corpo as { comment_html: string }).comment_html, /Bruno pegou esta issue pelo Slack\./);
+});
+
+test("Plane responde 500: ok false sem lançar", async () => {
+  const m = montar({ grupo: "started", assignees: [], falha: true });
+  const r = await pegarPraMim(REF, QUEM, m.deps);
+  assert.equal(r.ok, false);
+  assert.match(r.mensagem, /Não consegui falar com o Plane/);
+});
+
+test("supressor expira depois de 120 s", () => {
+  let t = 1000;
+  const s = criarSupressor(() => t);
+  s.suprimir("i1", "u1");
+  assert.equal(s.suprimido("i1", "u1"), true);
+  assert.equal(s.suprimido("i1", "u2"), false);
+  t += 119_999;
+  assert.equal(s.suprimido("i1", "u1"), true);
+  t += 2;
+  assert.equal(s.suprimido("i1", "u1"), false);
+});

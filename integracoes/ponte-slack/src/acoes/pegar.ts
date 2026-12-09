@@ -1,0 +1,84 @@
+import { emailPlaneDe, type Config } from "../config.ts";
+import type { RefIssue } from "../avisos.ts";
+import type { PlaneApi } from "../plane/api.ts";
+
+export type Resultado = { ok: true; mensagem: string } | { ok: false; mensagem: string };
+
+export type Supressor = {
+  suprimir(issueId: string, pessoaId: string): void;
+  suprimido(issueId: string, pessoaId: string): boolean;
+};
+
+const chave = (i: string, p: string) => `${i}:${p}`;
+
+/** Lembra por `validadeMs` que a atribuição foi feita pela ponte, para não avisar a própria pessoa de novo. */
+export function criarSupressor(agora: () => number, validadeMs = 120_000): Supressor {
+  const ate = new Map<string, number>();
+  return {
+    suprimir(issueId, pessoaId) {
+      ate.set(chave(issueId, pessoaId), agora() + validadeMs);
+    },
+    suprimido(issueId, pessoaId) {
+      const k = chave(issueId, pessoaId);
+      const limite = ate.get(k);
+      if (limite === undefined) return false;
+      if (limite <= agora()) {
+        ate.delete(k);
+        return false;
+      }
+      return true;
+    },
+  };
+}
+
+const NOME_ESTADO = "Em andamento";
+
+function escapar(t: string): string {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export async function pegarPraMim(
+  ref: RefIssue,
+  quem: { emailSlack: string; nome: string },
+  deps: { api: PlaneApi; cfg: Config; suprimir: (issueId: string, pessoaId: string) => void }
+): Promise<Resultado> {
+  try {
+    const { api, cfg } = deps;
+    const emailPlane = emailPlaneDe(cfg, quem.emailSlack);
+    const pessoa = (await api.membros()).find((m) => m.email?.toLowerCase() === emailPlane);
+    if (!pessoa) {
+      return {
+        ok: false,
+        mensagem: `Seu e-mail (${quem.emailSlack}) não tem conta no Plane. Peça para entrar no workspace e tente de novo.`,
+      };
+    }
+
+    const issue = await api.issue(ref);
+    const atuais = (issue.assignees ?? []).map((a) => a.id);
+    const jaResponsavel = atuais.includes(pessoa.id);
+
+    let estadoNovo: string | undefined;
+    if (issue.state?.group === "backlog" || issue.state?.group === "unstarted") {
+      const estados = await api.estados(ref.projectId);
+      estadoNovo = (estados.find((e) => e.name === NOME_ESTADO) ?? estados.find((e) => e.group === "started"))?.id;
+    }
+
+    if (jaResponsavel && !estadoNovo) return { ok: true, mensagem: "Esta issue já estava com você." };
+
+    const dados: { assignees?: string[]; state?: string } = {};
+    if (!jaResponsavel) {
+      dados.assignees = [...atuais, pessoa.id];
+      deps.suprimir(ref.issueId, pessoa.id);
+    }
+    if (estadoNovo) dados.state = estadoNovo;
+
+    await api.atualizarIssue(ref, dados);
+    await api.comentar(ref, `<p>${escapar(quem.nome)} pegou esta issue pelo Slack.</p>`);
+    return {
+      ok: true,
+      mensagem: estadoNovo ? "Pronto: a issue está com você e em andamento." : "Pronto: a issue está com você.",
+    };
+  } catch {
+    return { ok: false, mensagem: "Não consegui falar com o Plane agora. Tente de novo em instantes." };
+  }
+}
