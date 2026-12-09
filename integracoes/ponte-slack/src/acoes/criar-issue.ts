@@ -8,8 +8,8 @@ export function tituloDe(texto: string): string {
   const linha = texto
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .find((l) => l !== "");
-  return linha ? linha.slice(0, 255) : TITULO_PADRAO;
+    .find((l) => l.replace(/[​-‍﻿]/g, "") !== "");
+  return linha ? Array.from(linha).slice(0, 255).join("") : TITULO_PADRAO;
 }
 
 export function descricaoHtml(texto: string, autor: string, permalink: string): string {

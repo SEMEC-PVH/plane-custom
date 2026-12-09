@@ -13,6 +13,24 @@ test("tituloDe: corta em 255, usa 1ª linha não vazia, padrão", () => {
   assert.equal(tituloDe("  \n "), "Issue criada pelo Slack");
 });
 
+test("tituloDe corta por code point, sem deixar surrogate solto", () => {
+  assert.equal(Array.from(tituloDe("😀".repeat(300))).length, 255);
+  const t = tituloDe("a".repeat(254) + "😀😀");
+  assert.equal(Array.from(t).length, 255);
+  assert.equal(t.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, ""), "a".repeat(254));
+});
+
+test("tituloDe: linha só de zero-width conta como vazia", () => {
+  assert.equal(tituloDe("​﻿‍\nreal"), "real");
+  assert.equal(tituloDe("​‌"), "Issue criada pelo Slack");
+});
+
+test("descricaoHtml: aspas no permalink e autor escapados", () => {
+  const h = descricaoHtml("x", "<b>Ana&Co", 'https://s/"onclick="x');
+  assert.ok(h.includes('href="https://s/&quot;onclick=&quot;x"'));
+  assert.ok(h.includes("Criada por &lt;b&gt;Ana&amp;Co, via Slack"));
+});
+
 test("descricaoHtml escapa texto e permalink, quebras viram <br>", () => {
   const h = descricaoHtml("<script>&\nlinha2", "Ana", "https://s/x?a=1&b=2");
   assert.ok(h.includes("<p>&lt;script&gt;&amp;<br>linha2</p>"));
