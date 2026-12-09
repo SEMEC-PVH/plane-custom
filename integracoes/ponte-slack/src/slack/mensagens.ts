@@ -46,6 +46,11 @@ function secao(texto: string) {
   return { type: "section", text: { type: "mrkdwn", text: texto } };
 }
 
+/** O webhook pode vir sem o autor da ação; a mensagem não pode começar com um espaço vazio. */
+function autor(quem: string): string {
+  return esc(quem.trim() || "Alguém");
+}
+
 export function montarMensagem(
   a: Aviso,
   cfg: Config,
@@ -60,17 +65,17 @@ export function montarMensagem(
       };
     }
     case "estado_mudou": {
-      const texto = `${esc(a.quem)} mudou ${esc(a.issue.identificador)} para ${esc(a.issue.estado)}`;
+      const texto = `${autor(a.quem)} mudou ${esc(a.issue.identificador)} para ${esc(a.issue.estado)}`;
       return {
         text: texto,
-        blocks: [secao(`${esc(a.quem)} mudou o estado de ${citacao(cfg, a.issue)} para *${esc(a.issue.estado)}*`)],
+        blocks: [secao(`${autor(a.quem)} mudou o estado de ${citacao(cfg, a.issue)} para *${esc(a.issue.estado)}*`)],
       };
     }
     case "atribuido": {
-      const texto = `${esc(a.quem)} atribuiu ${esc(a.issue.identificador)} a você`;
+      const texto = `${autor(a.quem)} atribuiu ${esc(a.issue.identificador)} a você`;
       return {
         text: texto,
-        blocks: [secao(`${esc(a.quem)} atribuiu a você: ${citacao(cfg, a.issue)}\n${detalhes(a.issue)}`)],
+        blocks: [secao(`${autor(a.quem)} atribuiu a você: ${citacao(cfg, a.issue)}\n${detalhes(a.issue)}`)],
       };
     }
     case "comentario": {
@@ -81,8 +86,8 @@ export function montarMensagem(
         : `<${cfg.planeUrl}/${cfg.workspace}/projects/${a.ref.projectId}/issues/${a.ref.issueId}|uma issue>`;
       const id = issueDoComentario?.identificador ?? "uma issue";
       return {
-        text: `${esc(a.quem)} comentou em ${esc(id)}`,
-        blocks: [secao(`${esc(a.quem)} comentou em ${alvo}`)],
+        text: `${autor(a.quem)} comentou em ${esc(id)}`,
+        blocks: [secao(`${autor(a.quem)} comentou em ${alvo}`)],
       };
     }
   }

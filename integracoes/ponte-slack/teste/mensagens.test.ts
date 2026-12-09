@@ -69,3 +69,16 @@ test("comentario com resumo: quem comentou e link; sem resumo: link por projeto/
   const sem = JSON.stringify(montarMensagem(av, cfg));
   assert.ok(sem.includes("pedro") && sem.includes("https://plane.exemplo/semec/projects/p1/issues/i1"));
 });
+
+test("sem nome de quem fez a ação, a mensagem diz Alguém", () => {
+  const e = montarMensagem({ tipo: "estado_mudou", projeto, issue, quem: "" }, cfg);
+  assert.ok(e.text.startsWith("Alguém mudou"));
+  assert.ok(JSON.stringify(e.blocks).includes("Alguém mudou o estado"));
+  const a = montarMensagem({ tipo: "atribuido", projeto, issue, emailPlane: "a@x", quem: "" }, cfg);
+  assert.ok(a.text.startsWith("Alguém atribuiu"));
+  const c = montarMensagem(
+    { tipo: "comentario", projeto, ref: { projectId: "p1", issueId: "i1" }, quem: "", comentarioId: "c" },
+    cfg
+  );
+  assert.ok(c.text.startsWith("Alguém comentou"));
+});
