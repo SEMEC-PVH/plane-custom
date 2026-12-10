@@ -177,7 +177,7 @@ services:
     # http://ponte-slack.internal:3000/plane/webhook por dentro da stack e o Slack é acessado por
     # Socket Mode. O apelido com ponto existe porque o formulário de webhook do Plane recusa
     # endereço sem ponto ("Enter a valid URL").
-    image: git.portovelho.ro.gov.br/semec/plane-ponte-slack:${PONTE_SLACK_RELEASE:-0.1.1}
+    image: git.portovelho.ro.gov.br/semec/plane-ponte-slack:${PONTE_SLACK_RELEASE:-0.2.0}
     restart: unless-stopped
     environment:
       SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN}
@@ -188,6 +188,8 @@ services:
       PLANE_API_KEY: ${PLANE_API_KEY}
       PLANE_WEBHOOK_SECRET: ${PLANE_WEBHOOK_SECRET}
       EMAILS_JSON: ${EMAILS_JSON:-}
+      # Avisos do Gitea por consulta (o Gitea não deixa webhook sair); sem token, ficam desligados.
+      GITEA_TOKEN: ${GITEA_TOKEN:-}
       PORTA: 3000
     networks:
       default:
