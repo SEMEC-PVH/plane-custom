@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-COPY tsconfig.json projetos.json ./
+COPY tsconfig.json projetos.json gitea.json ./
 COPY src ./src
 
 USER node

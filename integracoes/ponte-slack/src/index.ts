@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { carregarConfig, type Config } from "./config.ts";
 import { criarServidor, type Enviar } from "./http.ts";
+import { criarVigiaGitea } from "./gitea.ts";
 import { repetirAteConseguir } from "./inicio.ts";
 import { PlaneApi } from "./plane/api.ts";
 import { criarSupressor } from "./acoes/pegar.ts";
@@ -69,7 +70,37 @@ async function main(): Promise<void> {
       log("ponte-slack no ar");
     },
     { log }
-  );
+  ).then(() => vigiarGitea(cfg, app.client, log));
+}
+
+/** Avisos do Gitea por consulta periódica; só começa com o Slack no ar e nunca roda duas rodadas juntas. */
+function vigiarGitea(cfg: Config, cliente: ReturnType<typeof criarApp>["client"], log: (m: string) => void): void {
+  if (!cfg.gitea) {
+    log("ponte-slack: sem GITEA_TOKEN, avisos do Gitea desligados");
+    return;
+  }
+  const vigia = criarVigiaGitea({
+    cfg: cfg.gitea,
+    fetchFn: fetch,
+    enviar: async (canal, texto) => {
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- é o WebClient do Slack, não window.postMessage
+      await cliente.chat.postMessage({ channel: canal, text: texto, unfurl_links: false, unfurl_media: false });
+    },
+    log,
+  });
+  let rodando = false;
+  const rodar = async () => {
+    if (rodando) return;
+    rodando = true;
+    try {
+      await vigia.rodada();
+    } finally {
+      rodando = false;
+    }
+  };
+  void rodar();
+  setInterval(() => void rodar(), cfg.gitea.intervaloMs);
+  log(`ponte-slack: avisos do Gitea ligados (${cfg.gitea.repos.length} repositórios, a cada ${cfg.gitea.intervaloMs / 1000} s)`);
 }
 
 main().catch((e) => {

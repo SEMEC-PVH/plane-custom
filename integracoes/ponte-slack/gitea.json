@@ -1,0 +1,9 @@
+[
+  { "repo": "semec/plaude-sync", "canal": "C0CRAPQUWLS", "pacotes": ["reunioes-"] },
+  { "repo": "semec/Plane-semec", "canal": "C0CS5AYH4HW", "pacotes": ["plane-"] },
+  { "repo": "semec/sisconforme-backend", "canal": "C0CQVHWTX6K", "pacotes": ["sisconforme-backend/"] },
+  { "repo": "semec/sisconforme-web", "canal": "C0CQVHWTX6K", "pacotes": ["sisconforme-web/"] },
+  { "repo": "semec/TRAMA", "canal": "C0CRAPMNWGJ" },
+  { "repo": "semec/semec-digital", "canal": "C0CRAPTD134", "pacotes": ["semec-digital/"] },
+  { "repo": "semec/Bot-IPTU", "canal": "C0CRCRU8CAV" }
+]

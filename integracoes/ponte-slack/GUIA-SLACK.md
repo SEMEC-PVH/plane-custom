@@ -84,35 +84,36 @@ canal → rolar até o fim da janela de detalhes → "ID do canal" (começa com 
 
 ## 6. Gitea: avisos de PR, pacote e release
 
-Para cada repositório, faça duas coisas.
+O Gitea da prefeitura não deixa webhook chamar nenhum endereço (`ALLOWED_HOST_LIST` no
+`app.ini`), nem o Slack nem endereço interno. Por isso quem avisa é a ponte: ela consulta a API do
+Gitea a cada minuto e posta no canal do sistema (detalhes no `README.md`, seção "Avisos do Gitea").
 
-**No Slack:** crie um webhook de entrada para o canal do sistema. Em
-<https://api.slack.com/apps> → SEMEC Bot → **Incoming Webhooks** → **Add New Webhook to
-Workspace** → escolha o canal → copie a URL (`https://hooks.slack.com/services/...`). Essa URL
-é segredo: guarde no Infisical.
+1. No Gitea, em **Configurações → Aplicações**, gere um token com **leitura** de `repository`,
+   `package`, `issue` e `organization` (nada de escrita). Guarde no Infisical e ponha na variável
+   `GITEA_TOKEN` da stack. Sem o token, a ponte simplesmente não avisa nada do Gitea.
+2. O arquivo `gitea.json` (nesta pasta) liga cada repositório a um canal e diz quais pacotes
+   (por prefixo de nome) avisam ali. Mudou? Gere uma imagem nova, como no `projetos.json`.
 
-**No Gitea:** repositório → **Configurações → Webhooks → Adicionar webhook → Slack** (host
-`git.portovelho.ro.gov.br`).
+| Repositório (Gitea)         | Canal            | Pacotes                |
+| --------------------------- | ---------------- | ---------------------- |
+| `semec/plaude-sync`         | `#reunioes`      | `reunioes-*`           |
+| `semec/Plane-semec`         | `#ferramentas`   | `plane-*`              |
+| `semec/sisconforme-backend` | `#sisconforme`   | `sisconforme-backend/*`|
+| `semec/sisconforme-web`     | `#sisconforme`   | `sisconforme-web/*`    |
+| `semec/TRAMA`               | `#trama`         |                        |
+| `semec/semec-digital`       | `#semec-digital` | `semec-digital/*`      |
+| `semec/Bot-IPTU`            | `#bot-iptu`      |                        |
 
-- URL: a do webhook de entrada; canal: o do sistema.
-- Eventos: **Pull request** (aberto, revisado, mesclado, fechado), **comentário de pull
-  request**, **Pacote** e **Release**. **Push desligado** (vira enxurrada).
+Os demais repositórios ficam sem aviso até ganharem canal. Push não avisa (vira enxurrada).
 
-| Repositório (Gitea)        | Canal                 | Observação                                  |
-| -------------------------- | --------------------- | ------------------------------------------- |
-| `semec/Plane-semec`        | `#geral`              | a confirmar (ferramenta, sem canal próprio) |
-| `semec/reunioes-semec`     | `#reunioes`           | a confirmar o nome do repositório           |
-| `semec/semec-trama`        | `#trama`              | a confirmar o nome do repositório           |
-| `semec/semec-digital`      | `#semec-digital`      | a confirmar o nome do repositório           |
-| repositório do SISConforme | `#sisconforme`        | a confirmar o nome do repositório           |
-| demais repositórios        | a definir pela equipe |                                             |
+Se um dia a SMTI liberar `hooks.slack.com` no Gitea, não ligue os webhooks nativos do Slack nos
+repositórios acima: os avisos sairiam em dobro.
 
 ## 7. Liberação de rede na SMTI
 
 O servidor precisa abrir conexões **de dentro para fora** (porta 443) para: `slack.com`,
-`*.slack.com` e `wss-*.slack.com` (o Socket Mode usa WebSocket). O Gitea também precisa de
-`hooks.slack.com`. Peça isso à SMTI. O Slack nunca chama nada dentro da rede da prefeitura, e o
-Plane não é exposto à internet.
+`*.slack.com` e `wss-*.slack.com` (o Socket Mode usa WebSocket). Peça isso à SMTI. O Slack
+nunca chama nada dentro da rede da prefeitura, e o Plane não é exposto à internet.
 
 ## 8. Regras de uso
 

@@ -11,7 +11,14 @@ export type Config = {
   porta: number;
   projetos: Projeto[];
   emails: Record<string, string>;
+  /** Avisos do Gitea por consulta à API; ausente quando GITEA_TOKEN não está definido. */
+  gitea?: ConfigGitea;
 };
+
+/** `repo` é "dono/nome"; `pacotes` são prefixos de nome de pacote do dono que avisam no mesmo canal. */
+export type RepoGitea = { repo: string; canal: string; pacotes?: string[] };
+
+export type ConfigGitea = { url: string; token: string; repos: RepoGitea[]; intervaloMs: number };
 
 function obrigatoria(env: NodeJS.ProcessEnv, nome: string): string {
   const valor = env[nome];
@@ -39,7 +46,22 @@ export function carregarConfig(env: NodeJS.ProcessEnv, lerArquivo: (caminho: str
     emails[plane.toLowerCase()] = slack.toLowerCase();
   }
 
+  let gitea: ConfigGitea | undefined;
+  if (env.GITEA_TOKEN) {
+    const intervaloS = env.GITEA_INTERVALO_S ? Number(env.GITEA_INTERVALO_S) : 60;
+    if (!Number.isFinite(intervaloS) || intervaloS < 15) {
+      throw new Error(`GITEA_INTERVALO_S inválido (mínimo 15): ${env.GITEA_INTERVALO_S}`);
+    }
+    gitea = {
+      url: (env.GITEA_URL || "https://git.portovelho.ro.gov.br").replace(/\/+$/, ""),
+      token: env.GITEA_TOKEN,
+      repos: (JSON.parse(lerArquivo(env.GITEA_JSON || "./gitea.json")) as RepoGitea[]).filter((r) => r.canal),
+      intervaloMs: intervaloS * 1000,
+    };
+  }
+
   return {
+    gitea,
     slackBotToken,
     slackAppToken,
     planeApiUrl: planeApiUrl.replace(/\/+$/, ""),

@@ -46,6 +46,32 @@ test("emailSlackDe usa a exceção e ignora maiúsculas", () => {
   assert.equal(emailPlaneDe(cfg, "Outro@X.com"), "outro@x.com");
 });
 
+test("sem GITEA_TOKEN não há avisos do Gitea (e o gitea.json nem é lido)", () => {
+  const lidos: string[] = [];
+  const cfg = carregarConfig(base, (p) => (lidos.push(p), projetos));
+  assert.equal(cfg.gitea, undefined);
+  assert.deepEqual(lidos, ["./projetos.json"]);
+});
+
+test("com GITEA_TOKEN lê o gitea.json, descarta repo sem canal e aplica padrões", () => {
+  const gitea = JSON.stringify([
+    { repo: "semec/a", canal: "C1", pacotes: ["a-"] },
+    { repo: "semec/b", canal: "" },
+  ]);
+  const cfg = carregarConfig({ ...base, GITEA_TOKEN: "tok" }, (p) => (p === "./gitea.json" ? gitea : projetos));
+  assert.equal(cfg.gitea?.url, "https://git.portovelho.ro.gov.br");
+  assert.equal(cfg.gitea?.token, "tok");
+  assert.equal(cfg.gitea?.intervaloMs, 60_000);
+  assert.deepEqual(cfg.gitea?.repos, [{ repo: "semec/a", canal: "C1", pacotes: ["a-"] }]);
+});
+
+test("GITEA_INTERVALO_S abaixo de 15 s é recusado", () => {
+  assert.throws(
+    () => carregarConfig({ ...base, GITEA_TOKEN: "t", GITEA_INTERVALO_S: "5" }, () => "[]"),
+    /GITEA_INTERVALO_S/
+  );
+});
+
 test("projetoPorCanal e projetoPorId", () => {
   const cfg = carregarConfig(base, ler);
   assert.equal(projetoPorCanal(cfg, "")?.identificador, undefined);

@@ -86,6 +86,11 @@ de versão. A pasta `tools/` não serve: está no `.gitignore`.
 
 ### 2. Gitea → Slack (configuração, sem código)
 
+> **Mudança de 10/12/2026:** o Gitea da prefeitura não deixa webhook chamar nenhum endereço
+> (`ALLOWED_HOST_LIST`, nem interno). Os avisos do Gitea passaram a sair da ponte, que consulta a
+> API do Gitea a cada minuto (`integracoes/ponte-slack/src/gitea.ts`, mapa em `gitea.json`). O
+> texto abaixo fica como registro do desenho original.
+
 - Webhook do tipo **Slack** do próprio Gitea, por repositório, apontando para o canal do
   sistema daquele repositório.
 - Eventos ligados: pull request (aberto, revisado, mesclado, fechado), comentário de PR,

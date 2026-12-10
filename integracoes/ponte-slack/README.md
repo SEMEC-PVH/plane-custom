@@ -23,6 +23,10 @@ e link; nunca descrição nem texto de comentário.
 | `PROJETOS_JSON`        | arquivo projeto → canal (padrão `./projetos.json`)                     |
 | `EMAILS_JSON`          | opcional: `{"email-no-plane":"email-no-slack"}` para e-mails distintos |
 | `PORTA`                | porta HTTP (padrão `3000`); `GET /saude` responde 200                  |
+| `GITEA_TOKEN`          | opcional: token do Gitea só de leitura (repository, package); sem ele, sem avisos do Gitea |
+| `GITEA_URL`            | opcional: padrão `https://git.portovelho.ro.gov.br`                    |
+| `GITEA_JSON`           | opcional: arquivo repositório → canal (padrão `./gitea.json`)          |
+| `GITEA_INTERVALO_S`    | opcional: segundos entre consultas ao Gitea (padrão 60, mínimo 15)     |
 
 Na stack, o Plane entrega os webhooks em `http://ponte-slack.internal:3000/plane/webhook` (o
 serviço tem o apelido de rede `ponte-slack.internal`, porque o Plane recusa endereço sem ponto).
@@ -49,5 +53,18 @@ git -c core.autocrlf=false archive --format=tar <ref>:integracoes/ponte-slack \
 docker push git.portovelho.ro.gov.br/semec/plane-ponte-slack:<versão>
 ```
 
-O `projetos.json` vai dentro da imagem: ao preencher ou mudar um canal, gere uma versão nova e
-troque `PONTE_SLACK_RELEASE` na stack.
+O `projetos.json` e o `gitea.json` vão dentro da imagem: ao preencher ou mudar um canal, gere
+uma versão nova e troque `PONTE_SLACK_RELEASE` na stack.
+
+## Avisos do Gitea
+
+O Gitea da prefeitura não deixa webhook chamar nenhum endereço (`ALLOWED_HOST_LIST`, nem interno),
+então a ponte consulta a API dele a cada `GITEA_INTERVALO_S`: o feed de atividades de cada
+repositório do `gitea.json` (PR aberto, mesclado, fechado, reaberto, comentado, aprovado ou com
+mudanças pedidas, e release publicada) e os pacotes do dono, ligados ao canal pelos prefixos de
+`pacotes` (a tag `latest` é ignorada; as imagens de uma mesma versão saem numa mensagem só).
+
+- Vão só número, título e link. O texto de comentário e de revisão nunca sai do Gitea.
+- A primeira consulta depois de subir só marca onde parar: o que aconteceu com a ponte fora do ar
+  não é avisado.
+- Repositório que não está no `gitea.json` não avisa.
