@@ -1,6 +1,6 @@
 {
   "name": "ponte-slack",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Ponte entre o Plane e o Slack da SEMEC",
   "type": "module",

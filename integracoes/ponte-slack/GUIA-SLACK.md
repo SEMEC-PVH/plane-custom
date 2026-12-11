@@ -40,6 +40,11 @@ fiscal nunca no Slack, só o link**.
 Escopos do bot no manifesto: `chat:write`, `chat:write.public`, `commands` (necessário para o
 atalho de mensagem), `im:write`, `users:read`, `users:read.email`, `incoming-webhook`.
 
+O manifesto também liga a aba **Início** do app (App Home) e os eventos `team_join` e
+`app_home_opened` (Event Subscriptions), usados pela apresentação do bot. Num app já criado,
+ligue os dois em **App Home** e **Event Subscriptions → Subscribe to bot events** e reinstale o
+app (**Install App → Reinstall**).
+
 ## 3. Criar o usuário "SEMEC Bot" no Plane
 
 1. No Plane, convide um usuário chamado **SEMEC Bot** (um e-mail da SEMEC que não seja de
@@ -128,6 +133,9 @@ nomes, projeto e link; nunca a descrição da issue nem o texto dos comentários
 
 ## Como usar no dia a dia
 
+- Quem entra no Slack recebe do SEMEC Bot, em privado, uma apresentação do que ele faz; o mesmo
+  texto fica na aba **Início** do app. Para mandar a quem já estava, veja "Apresentação do bot"
+  no [README.md](README.md).
 - Aviso no canal do sistema: clique em **Pegar pra mim** para assumir a issue.
 - Mensagem privada do SEMEC Bot: aparece quando alguém atribui uma issue a você.
 - Para transformar uma mensagem em issue: passe o mouse sobre ela → **⋮ Mais ações → Criar

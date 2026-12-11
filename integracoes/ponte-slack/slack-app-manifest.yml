@@ -2,6 +2,10 @@ display_information:
   name: SEMEC Bot
   description: Ponte entre o Plane e o Slack da equipe de TI da SEMEC
 features:
+  app_home:
+    home_tab_enabled: true
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
   bot_user:
     display_name: SEMEC Bot
     always_online: true
@@ -21,6 +25,10 @@ oauth_config:
       - users:read.email
       - incoming-webhook
 settings:
+  event_subscriptions:
+    bot_events:
+      - team_join
+      - app_home_opened
   interactivity:
     is_enabled: true
   org_deploy_enabled: false

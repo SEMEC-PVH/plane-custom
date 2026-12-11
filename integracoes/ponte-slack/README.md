@@ -68,3 +68,20 @@ mudanças pedidas, e release publicada) e os pacotes do dono, ligados ao canal p
 - A primeira consulta depois de subir só marca onde parar: o que aconteceu com a ponte fora do ar
   não é avisado.
 - Repositório que não está no `gitea.json` não avisa.
+
+## Apresentação do bot
+
+O SEMEC Bot se apresenta (o que faz e em quais canais) em três lugares, todos com o texto de
+`src/slack/apresentacao.ts`:
+
+- em mensagem privada para quem entra no workspace (evento `team_join`);
+- na aba **Início** do app (evento `app_home_opened`);
+- uma única vez para quem já estava, por um disparo manual dentro do container da ponte:
+
+```sh
+docker exec <container> node --import tsx src/apresentar.ts           # simulação: lista quem receberia
+docker exec <container> node --import tsx src/apresentar.ts --enviar  # envia, um por segundo
+```
+
+Bots, contas desativadas e o Slackbot ficam de fora. Não há registro de quem já recebeu: rode o
+`--enviar` só uma vez.
