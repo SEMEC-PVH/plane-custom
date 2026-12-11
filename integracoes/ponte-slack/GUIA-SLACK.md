@@ -42,7 +42,8 @@ atalho de mensagem), `im:write`, `users:read`, `users:read.email`, `incoming-web
 
 O manifesto também liga a aba **Início** do app (App Home) e os eventos `team_join` e
 `app_home_opened` (Event Subscriptions), usados pela apresentação do bot. Num app já criado,
-ligue os dois em **App Home** e **Event Subscriptions → Subscribe to bot events** e reinstale o
+ligue os dois em **App Home** (Home Tab ligada; Messages Tab ligada, mas só leitura: o bot não
+lê o que escrevem para ele) e **Event Subscriptions → Subscribe to bot events** e reinstale o
 app (**Install App → Reinstall**).
 
 ## 3. Criar o usuário "SEMEC Bot" no Plane

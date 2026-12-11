@@ -83,5 +83,6 @@ docker exec <container> node --import tsx src/apresentar.ts           # simulaç
 docker exec <container> node --import tsx src/apresentar.ts --enviar  # envia, um por segundo
 ```
 
-Bots, contas desativadas e o Slackbot ficam de fora. Não há registro de quem já recebeu: rode o
+Bots, contas desativadas, convidados que ainda não entraram (recebem ao entrar) e o Slackbot
+ficam de fora. Não há registro de quem já recebeu: rode o
 `--enviar` só uma vez.
