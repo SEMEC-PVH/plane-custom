@@ -5,6 +5,7 @@ import { criarIssueDaMensagem } from "../acoes/criar-issue.ts";
 import { pegarPraMim } from "../acoes/pegar.ts";
 import type { Supressor } from "../acoes/pegar.ts";
 import type { PlaneApi } from "../plane/api.ts";
+import { apresentacao, type Apresentacao } from "./apresentacao.ts";
 import { CALLBACK_MODAL, formularioCriarIssue, type Metadados } from "./formulario.ts";
 
 type WebClient = App["client"];
@@ -40,6 +41,17 @@ export function criarApp(cfg: Config, deps: DepsApp): App {
     tokenVerificationEnabled: false,
   });
   const { api, log } = deps;
+  const ap = apresentacao(canaisDosProjetos(cfg));
+
+  // Quem entra no workspace recebe a apresentação em privado.
+  app.event("team_join", async ({ event, client }) => {
+    await boasVindas(client.chat, event.user as Usuario, ap, log);
+  });
+
+  // Aba "Início" do app: sempre a mesma apresentação.
+  app.event("app_home_opened", async ({ event, client }) => {
+    await publicarInicio(client.views, event, ap, log);
+  });
 
   // Atalho de mensagem "Criar issue no Plane": abre o formulário.
   app.shortcut({ callback_id: "criar_issue_plane", type: "message_action" }, async ({ ack, shortcut, client }) => {
@@ -179,6 +191,46 @@ export async function avisarCriacao(
     await chat.postMessage({ channel: destino.usuario, text: texto });
   } catch (e) {
     log(`ponte-slack: issue criada, mas não consegui avisar ${destino.usuario}: ${String(e)} — ${texto}`);
+  }
+}
+
+export function canaisDosProjetos(cfg: Config): string[] {
+  return cfg.projetos.map((p) => p.canal);
+}
+
+type Usuario = { id: string; is_bot?: boolean; deleted?: boolean };
+type PostarComBlocos = { postMessage(args: { channel: string; text: string; blocks: unknown[] }): Promise<unknown> };
+
+/** Apresentação em privado para quem entrou; bots e contas apagadas ficam de fora. Nunca lança. */
+export async function boasVindas(
+  chat: PostarComBlocos,
+  usuario: Usuario,
+  ap: Apresentacao,
+  log: (msg: string) => void
+): Promise<void> {
+  if (usuario.is_bot || usuario.deleted) return;
+  try {
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- é o WebClient do Slack, não window.postMessage
+    await chat.postMessage({ channel: usuario.id, text: ap.text, blocks: ap.blocks });
+  } catch (e) {
+    log(`ponte-slack: apresentação para ${usuario.id} falhou: ${String(e)}`);
+  }
+}
+
+type Views = { publish(args: { user_id: string; view: unknown }): Promise<unknown> };
+
+/** Publica a apresentação na aba "Início" (só quando a aba aberta é a home). Nunca lança. */
+export async function publicarInicio(
+  views: Views,
+  evento: { user: string; tab?: string },
+  ap: Apresentacao,
+  log: (msg: string) => void
+): Promise<void> {
+  if (evento.tab !== "home") return;
+  try {
+    await views.publish({ user_id: evento.user, view: { type: "home", blocks: ap.blocks } });
+  } catch (e) {
+    log(`ponte-slack: aba Início de ${evento.user} falhou: ${String(e)}`);
   }
 }
 
