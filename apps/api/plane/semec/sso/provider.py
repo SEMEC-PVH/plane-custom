@@ -8,11 +8,7 @@
 import base64
 import hashlib
 import secrets
-from datetime import datetime, timedelta
 from urllib.parse import urlencode
-
-# Third party imports
-import pytz
 
 # Module imports
 from plane.authentication.adapter.error import (
@@ -85,21 +81,23 @@ class KeycloakOAuthProvider(OauthAdapter):
             "client_secret": self.client_secret,
         }
         token_response = self.get_user_token(data=data, headers={"Accept": "application/json"})
-        expires_in = token_response.get("expires_in")
-        refresh_expires_in = token_response.get("refresh_expires_in")
-        now = datetime.now(tz=pytz.utc)
-        super().set_token_data(
-            {
-                "access_token": token_response.get("access_token"),
-                "refresh_token": token_response.get("refresh_token", None),
-                "access_token_expired_at": now + timedelta(seconds=expires_in) if expires_in else None,
-                "refresh_token_expired_at": now + timedelta(seconds=refresh_expires_in) if refresh_expires_in else None,
-                "id_token": token_response.get("id_token", ""),
-            }
-        )
+        # O access token fica só em memória, para a chamada ao userinfo (set_user_data
+        # o apaga em seguida). Nada de refresh token, id_token nem datas de expiração.
+        super().set_token_data({"access_token": token_response.get("access_token")})
 
     def set_user_data(self):
-        info = self.get_user_response()
+        try:
+            info = self.get_user_response()
+        finally:
+            # Os JWTs do Keycloak trazem outros dados (nome de usuário, CPF, matrícula):
+            # o que chega ao Account precisa ficar em branco.
+            self.token_data = {
+                "access_token": "",
+                "refresh_token": None,
+                "access_token_expired_at": None,
+                "refresh_token_expired_at": None,
+                "id_token": "",
+            }
         email = info.get("email")
         # Só aceita e-mail verificado (booleano True): "true" ou ausente recusa.
         if not email or info.get("email_verified") is not True:

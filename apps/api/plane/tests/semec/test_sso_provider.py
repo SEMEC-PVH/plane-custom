@@ -176,3 +176,42 @@ def test_userinfo_monta_dados_do_usuario(env, discovery, mocker):
     assert dados["user"]["last_name"] == "Souza"
     assert dados["user"]["is_password_autoset"] is True
     assert "00000000000" not in str(dados)
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+def test_account_nao_guarda_tokens_do_keycloak(env, discovery, mocker):
+    from plane.db.models import Account
+    from plane.tests.semec.conftest import make_user
+
+    mocker.patch(
+        "plane.authentication.adapter.oauth.requests.post",
+        return_value=_resposta(
+            mocker,
+            {
+                "access_token": "jwt.acesso.x",
+                "refresh_token": "jwt.refresh.x",
+                "id_token": "jwt.id.x",
+                "expires_in": 300,
+                "refresh_expires_in": 1800,
+            },
+        ),
+    )
+    provider = _provider(code="cod")
+    get = mocker.patch(
+        "plane.authentication.adapter.oauth.requests.get",
+        return_value=_resposta(mocker, {"sub": "abc", "email": "a@portovelho.ro.gov.br", "email_verified": True}),
+    )
+    provider.set_token_data()
+    provider.set_user_data()
+
+    assert get.call_args.kwargs["headers"] == {"Authorization": "Bearer jwt.acesso.x"}
+    user = make_user("a@portovelho.ro.gov.br")
+    provider.create_update_account(user)
+    conta = Account.objects.get(user=user, provider="keycloak")
+    assert conta.provider_account_id == "abc"
+    assert conta.access_token == ""
+    assert not conta.refresh_token
+    assert not conta.id_token
+    assert conta.access_token_expired_at is None
+    assert conta.refresh_token_expired_at is None
