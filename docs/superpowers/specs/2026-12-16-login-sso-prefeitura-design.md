@@ -120,8 +120,9 @@ o histórico, e não numa conta nova.
      estagiários.
   5. Cada estagiário entra pelo botão e confere as próprias issues.
 
-  Antes disso, nada é trocado: com o e-mail trocado e sem o SSO no ar, eles ficariam sem conseguir
-  entrar.
+  Antes disso, nada é trocado: com o e-mail trocado e o botão ainda fora do ar, eles teriam de
+  digitar o e-mail da Prefeitura com a senha de hoje, o que confunde. No dia, o botão já existe e
+  a troca acontece junto.
 
 - A senha atual continua valendo com o e-mail novo (o login por senha segue ligado; todos entram
   hoje por senha, porque o Google está desligado na instância).
