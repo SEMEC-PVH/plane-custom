@@ -22,17 +22,11 @@ from plane.authentication.utils.login import user_login
 from plane.authentication.utils.redirection_path import get_redirection_path
 from plane.authentication.utils.user_auth_workflow import post_user_auth_workflow
 from plane.license.models import Instance
+from plane.semec.sso.config import nao_configurado
 from plane.semec.sso.provider import KeycloakOAuthProvider, gerar_pkce
 from plane.utils.path_validator import validate_next_path
 
 VERIFIER_KEY = "semec_keycloak_verifier"
-
-
-def _nao_configurado():
-    return AuthenticationException(
-        error_code=AUTHENTICATION_ERROR_CODES["OAUTH_NOT_CONFIGURED"],
-        error_message="OAUTH_NOT_CONFIGURED",
-    )
 
 
 def _volta_com_erro(host, exc, next_path=None):
@@ -78,7 +72,7 @@ class KeycloakCallbackEndpoint(View):
         verifier = request.session.pop(VERIFIER_KEY, None)
 
         if not state or state != request.session.get("state", "") or not code or not verifier:
-            return _volta_com_erro(host, _nao_configurado(), next_path)
+            return _volta_com_erro(host, nao_configurado(), next_path)
 
         try:
             provider = KeycloakOAuthProvider(

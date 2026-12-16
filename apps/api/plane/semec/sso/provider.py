@@ -7,8 +7,12 @@
 # Python imports
 import base64
 import hashlib
+import logging
 import secrets
 from urllib.parse import urlencode
+
+# Third party imports
+import requests
 
 # Module imports
 from plane.authentication.adapter.error import (
@@ -17,7 +21,10 @@ from plane.authentication.adapter.error import (
 )
 from plane.authentication.adapter.oauth import OauthAdapter
 from plane.authentication.utils.host import base_host
-from plane.semec.sso.config import descobrir, ler_config
+from plane.semec.sso.config import descobrir, ler_config, nao_configurado
+
+logger = logging.getLogger("plane.authentication")
+TIMEOUT = 10
 
 
 def gerar_pkce():
@@ -35,10 +42,7 @@ class KeycloakOAuthProvider(OauthAdapter):
     def __init__(self, request, code=None, state=None, code_challenge=None, code_verifier=None, callback=None):
         config = ler_config()
         if config is None:
-            raise AuthenticationException(
-                error_code=AUTHENTICATION_ERROR_CODES["OAUTH_NOT_CONFIGURED"],
-                error_message="OAUTH_NOT_CONFIGURED",
-            )
+            raise nao_configurado()
         discovery = descobrir(config.issuer)
         self.code_verifier = code_verifier
 
@@ -71,6 +75,42 @@ class KeycloakOAuthProvider(OauthAdapter):
     def authentication_error_code(self):
         return "OAUTH_NOT_CONFIGURED"
 
+    def _falha(self, etapa, resposta):
+        """Registra só o status e o erro do Keycloak (nunca o corpo de sucesso, os dados enviados nem os headers)."""
+        erro = descricao = None
+        try:
+            corpo = resposta.json() if resposta is not None else None
+            if isinstance(corpo, dict):
+                erro = corpo.get("error")
+                descricao = corpo.get("error_description")
+        except ValueError:
+            pass
+        status = getattr(resposta, "status_code", None)
+        logger.warning(
+            "Keycloak: falha em %s (status %s, error=%s, error_description=%s)", etapa, status, erro, descricao
+        )
+        code = self.authentication_error_code()
+        raise AuthenticationException(error_code=AUTHENTICATION_ERROR_CODES[code], error_message=str(code))
+
+    def get_user_token(self, data, headers=None):
+        resposta = None
+        try:
+            resposta = requests.post(self.get_token_url(), data=data, headers=headers or {}, timeout=TIMEOUT)
+            resposta.raise_for_status()
+            return resposta.json()
+        except (requests.RequestException, ValueError):
+            self._falha("token", resposta)
+
+    def get_user_response(self):
+        resposta = None
+        try:
+            headers = {"Authorization": f"Bearer {self.token_data.get('access_token')}"}
+            resposta = requests.get(self.get_user_info_url(), headers=headers, timeout=TIMEOUT)
+            resposta.raise_for_status()
+            return resposta.json()
+        except (requests.RequestException, ValueError):
+            self._falha("userinfo", resposta)
+
     def set_token_data(self):
         data = {
             "grant_type": "authorization_code",
@@ -99,6 +139,9 @@ class KeycloakOAuthProvider(OauthAdapter):
                 "id_token": "",
             }
         email = info.get("email")
+        if not info.get("sub"):
+            logger.warning("Keycloak: userinfo sem o campo sub")
+            raise nao_configurado()
         # Só aceita e-mail verificado (booleano True): "true" ou ausente recusa.
         if not email or info.get("email_verified") is not True:
             raise AuthenticationException(
@@ -109,7 +152,7 @@ class KeycloakOAuthProvider(OauthAdapter):
             {
                 "email": email,
                 "user": {
-                    "provider_id": str(info.get("sub")),
+                    "provider_id": str(info["sub"]),
                     "email": email,
                     "avatar": "",
                     "first_name": info.get("given_name") or "",

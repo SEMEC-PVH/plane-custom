@@ -4,6 +4,7 @@
 
 import base64
 import hashlib
+import logging
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -11,7 +12,7 @@ from django.core.cache import cache
 from django.test import RequestFactory
 
 from plane.authentication.adapter.error import AuthenticationException
-from plane.semec.sso.config import descobrir, keycloak_configurado, ler_config
+from plane.semec.sso.config import descobrir, keycloak_configurado, ler_config, nao_configurado
 from plane.semec.sso.provider import KeycloakOAuthProvider, gerar_pkce
 
 ISSUER = "https://sso.portovelho.ro.gov.br/realms/prefeitura"
@@ -215,3 +216,89 @@ def test_account_nao_guarda_tokens_do_keycloak(env, discovery, mocker):
     assert not conta.id_token
     assert conta.access_token_expired_at is None
     assert conta.refresh_token_expired_at is None
+
+
+@pytest.mark.unit
+def test_descobrir_falha_de_rede_registra_aviso(mocker, caplog):
+    import requests
+
+    mocker.patch("plane.semec.sso.config.requests.get", side_effect=requests.ConnectionError("sem rede"))
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(AuthenticationException) as exc:
+            descobrir(ISSUER)
+    assert exc.value.error_code == 5104
+    assert "ConnectionError" in caplog.text
+
+
+@pytest.mark.unit
+def test_descobrir_issuer_diferente_registra_aviso(mocker, caplog):
+    outro = {**DISCOVERY, "issuer": "https://sso.portovelho.ro.gov.br/realms/outro"}
+    mocker.patch("plane.semec.sso.config.requests.get", return_value=_resposta(mocker, outro))
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(AuthenticationException):
+            descobrir(ISSUER)
+    assert "realms/outro" in caplog.text
+
+
+@pytest.mark.unit
+def test_descobrir_endpoint_faltando_registra_aviso(mocker, caplog):
+    incompleto = {k: v for k, v in DISCOVERY.items() if k != "token_endpoint"}
+    mocker.patch("plane.semec.sso.config.requests.get", return_value=_resposta(mocker, incompleto))
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(AuthenticationException):
+            descobrir(ISSUER)
+    assert "token_endpoint" in caplog.text
+
+
+@pytest.mark.unit
+def test_token_com_erro_registra_status_e_erro(env, discovery, mocker, caplog):
+    import requests
+
+    resp = mocker.Mock()
+    resp.status_code = 401
+    resp.json.return_value = {"error": "invalid_client", "error_description": "Invalid client credentials"}
+    resp.raise_for_status.side_effect = requests.HTTPError("401", response=resp)
+    mocker.patch("plane.authentication.adapter.oauth.requests.post", return_value=resp)
+    provider = _provider(code="cod")
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(AuthenticationException) as exc:
+            provider.set_token_data()
+    assert exc.value.error_code == 5104
+    assert "401" in caplog.text
+    assert "invalid_client" in caplog.text
+    assert "segredo" not in caplog.text
+
+
+@pytest.mark.unit
+def test_token_e_userinfo_usam_timeout(env, discovery, mocker):
+    provider = _provider(code="cod")  # o discovery roda antes de trocar o GET
+    post = mocker.patch(
+        "plane.authentication.adapter.oauth.requests.post",
+        return_value=_resposta(mocker, {"access_token": "tok"}),
+    )
+    get = mocker.patch(
+        "plane.authentication.adapter.oauth.requests.get",
+        return_value=_resposta(mocker, {"sub": "abc", "email": "a@portovelho.ro.gov.br", "email_verified": True}),
+    )
+    provider.set_token_data()
+    provider.set_user_data()
+    assert post.call_args.kwargs["timeout"] == 10
+    assert get.call_args.kwargs["timeout"] == 10
+
+
+@pytest.mark.unit
+def test_userinfo_sem_sub_recusa(env, discovery, mocker):
+    provider = _com_userinfo(mocker, {"email": "a@portovelho.ro.gov.br", "email_verified": True})
+    with pytest.raises(AuthenticationException) as exc:
+        provider.set_user_data()
+    assert exc.value.error_code == 5104
+
+
+@pytest.mark.unit
+def test_repr_da_config_nao_mostra_o_segredo(env):
+    assert "segredo" not in repr(ler_config())
+
+
+@pytest.mark.unit
+def test_nao_configurado_publico():
+    assert nao_configurado().error_code == 5104

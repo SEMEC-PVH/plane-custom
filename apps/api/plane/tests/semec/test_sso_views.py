@@ -14,7 +14,7 @@ from django.utils import timezone
 from plane.db.models import Account, User
 from plane.license.models import Instance
 from plane.tests.semec.conftest import make_user
-from plane.tests.semec.test_sso_provider import DISCOVERY, ISSUER, VARS, _resposta
+from plane.tests.semec.test_sso_provider import DISCOVERY, VARS, _resposta
 
 APP = "https://plane-semec.portovelho.ro.gov.br"
 
@@ -80,7 +80,6 @@ def _simula_keycloak(mocker, info):
         return_value=_resposta(mocker, {"access_token": "tok", "refresh_token": "r", "id_token": "i"}),
     )
     mocker.patch("plane.authentication.adapter.oauth.requests.get", return_value=_resposta(mocker, info))
-    mocker.patch("plane.authentication.utils.user_auth_workflow.post_user_auth_workflow")
 
 
 def _retorno(client):

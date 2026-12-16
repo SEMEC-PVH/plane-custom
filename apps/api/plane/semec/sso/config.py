@@ -5,8 +5,9 @@
 # SEMEC: configuração do login pelo Keycloak da Prefeitura (OIDC).
 
 # Python imports
+import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # Third party imports
 import requests
@@ -20,6 +21,7 @@ from plane.authentication.adapter.error import (
 
 DISCOVERY_TTL = 3600
 DISCOVERY_TIMEOUT = 10
+logger = logging.getLogger("plane.authentication")
 ENDPOINTS_OBRIGATORIOS = ("authorization_endpoint", "token_endpoint", "userinfo_endpoint")
 
 
@@ -27,7 +29,7 @@ ENDPOINTS_OBRIGATORIOS = ("authorization_endpoint", "token_endpoint", "userinfo_
 class KeycloakConfig:
     issuer: str
     client_id: str
-    client_secret: str
+    client_secret: str = field(repr=False)
 
 
 def ler_config():
@@ -44,7 +46,7 @@ def keycloak_configurado():
     return ler_config() is not None
 
 
-def _nao_configurado():
+def nao_configurado():
     return AuthenticationException(
         error_code=AUTHENTICATION_ERROR_CODES["OAUTH_NOT_CONFIGURED"],
         error_message="OAUTH_NOT_CONFIGURED",
@@ -61,11 +63,19 @@ def descobrir(issuer):
         resposta = requests.get(f"{issuer}/.well-known/openid-configuration", timeout=DISCOVERY_TIMEOUT)
         resposta.raise_for_status()
         doc = resposta.json()
-    except (requests.RequestException, ValueError):
-        raise _nao_configurado()
+    except (requests.RequestException, ValueError) as e:
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        logger.warning("Keycloak: falha no discovery de %s: %s (status %s)", issuer, type(e).__name__, status)
+        raise nao_configurado()
     if not isinstance(doc, dict) or doc.get("issuer") != issuer:
-        raise _nao_configurado()
-    if not all(doc.get(campo) for campo in ENDPOINTS_OBRIGATORIOS):
-        raise _nao_configurado()
+        recebido = doc.get("issuer") if isinstance(doc, dict) else None
+        logger.warning(
+            "Keycloak: issuer do discovery difere do configurado (esperado %s, recebido %s)", issuer, recebido
+        )
+        raise nao_configurado()
+    faltando = [campo for campo in ENDPOINTS_OBRIGATORIOS if not doc.get(campo)]
+    if faltando:
+        logger.warning("Keycloak: discovery sem os endpoints %s", ", ".join(faltando))
+        raise nao_configurado()
     cache.set(chave, doc, DISCOVERY_TTL)
     return doc

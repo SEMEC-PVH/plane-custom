@@ -50,14 +50,14 @@ def test_aplicar_normaliza_maiusculas():
 
 @pytest.mark.django_db
 def test_recusa_conta_inexistente():
-    with pytest.raises(CommandError):
+    with pytest.raises(CommandError, match="Não existe conta"):
         rodar("ninguem@exemplo.test", NOVO, "--aplicar")
 
 
 @pytest.mark.django_db
 def test_recusa_email_novo_invalido():
     user = make_user(ANTIGO)
-    with pytest.raises(CommandError):
+    with pytest.raises(CommandError, match="E-mail novo inválido"):
         rodar(ANTIGO, "isto-nao-e-email", "--aplicar")
     user.refresh_from_db()
     assert user.email == ANTIGO
@@ -67,7 +67,7 @@ def test_recusa_email_novo_invalido():
 def test_recusa_email_novo_em_uso():
     user = make_user(ANTIGO)
     outro = make_user(NOVO)
-    with pytest.raises(CommandError):
+    with pytest.raises(CommandError, match="já pertence a outra conta"):
         rodar(ANTIGO, NOVO, "--aplicar")
     user.refresh_from_db()
     outro.refresh_from_db()
