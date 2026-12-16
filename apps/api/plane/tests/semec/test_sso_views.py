@@ -182,5 +182,5 @@ def test_instances_informa_keycloak(monkeypatch, setup_instance, client):
     assert client.get("/api/instances/").json()["config"]["is_keycloak_enabled"] is False
     for k, v in VARS.items():
         monkeypatch.setenv(k, v)
-    cache.clear()  # /api/instances/ é cacheado
+    cache.clear()  # /api/instances/ is cached
     assert client.get("/api/instances/").json()["config"]["is_keycloak_enabled"] is True
