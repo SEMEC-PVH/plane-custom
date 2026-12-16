@@ -32,7 +32,7 @@ export const useExtendedOAuthConfig = (_oauthActionText: string): TOAuthConfigs 
       onClick: () => {
         window.location.assign(`${API_BASE_URL}/auth/keycloak/${next_path ? `?next_path=${next_path}` : ``}`);
       },
-      enabled: config?.is_keycloak_enabled,
+      enabled: isOAuthEnabled,
     },
   ];
 

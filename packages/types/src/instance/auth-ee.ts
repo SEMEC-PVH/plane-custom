@@ -4,6 +4,6 @@
  * See the LICENSE file for details.
  */
 
-export type TExtendedLoginMediums = never;
+export type TExtendedLoginMediums = "keycloak"; // SEMEC
 
 export type TExtendedInstanceAuthenticationModeKeys = never;
