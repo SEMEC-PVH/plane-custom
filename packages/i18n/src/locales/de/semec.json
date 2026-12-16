@@ -75,7 +75,8 @@
       "subtitle": "Planung und Verfolgung der Ergebnisse des Städtischen Wirtschaftssekretariats.",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "Stadtverwaltung Porto Velho. Freie Software unter AGPL-3.0:",
-      "source_code": "Quellcode"
+      "source_code": "Quellcode",
+      "sso_button": "Mit dem Konto der Stadtverwaltung anmelden"
     }
   }
 }

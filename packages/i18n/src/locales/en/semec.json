@@ -75,7 +75,8 @@
       "subtitle": "Planning and tracking of the deliveries of the Municipal Department of Economy.",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "Porto Velho City Hall. Free software under AGPL-3.0:",
-      "source_code": "source code"
+      "source_code": "source code",
+      "sso_button": "Sign in with the City Hall account"
     }
   }
 }

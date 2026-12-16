@@ -75,7 +75,8 @@
       "subtitle": "Planification et suivi des livrables du Secrétariat municipal de l’économie.",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "Mairie de Porto Velho. Logiciel libre sous AGPL-3.0 :",
-      "source_code": "code source"
+      "source_code": "code source",
+      "sso_button": "Se connecter avec le compte de la Mairie"
     }
   }
 }

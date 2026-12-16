@@ -75,7 +75,8 @@
       "subtitle": "Plánovanie a sledovanie výstupov Mestského sekretariátu hospodárstva.",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "Mestský úrad Porto Velho. Slobodný softvér pod licenciou AGPL-3.0:",
-      "source_code": "zdrojový kód"
+      "source_code": "zdrojový kód",
+      "sso_button": "Prihlásiť sa účtom mestského úradu"
     }
   }
 }

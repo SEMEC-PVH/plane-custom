@@ -75,7 +75,8 @@
       "subtitle": "시 경제국 산출물의 계획 및 추적.",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "포르투벨류 시청. AGPL-3.0 자유 소프트웨어:",
-      "source_code": "소스 코드"
+      "source_code": "소스 코드",
+      "sso_button": "시청 계정으로 로그인"
     }
   }
 }

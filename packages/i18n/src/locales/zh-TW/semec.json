@@ -75,7 +75,8 @@
       "subtitle": "市經濟局交付成果的規劃與追蹤。",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "波多韋柳市政府。採用 AGPL-3.0 的自由軟體：",
-      "source_code": "原始碼"
+      "source_code": "原始碼",
+      "sso_button": "使用市政府帳戶登入"
     }
   }
 }

@@ -75,7 +75,8 @@
       "subtitle": "Perencanaan dan pemantauan hasil kerja Sekretariat Ekonomi Kota.",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "Pemerintah Kota Porto Velho. Perangkat lunak bebas di bawah AGPL-3.0:",
-      "source_code": "kode sumber"
+      "source_code": "kode sumber",
+      "sso_button": "Masuk dengan akun Balai Kota"
     }
   }
 }

@@ -75,7 +75,8 @@
       "subtitle": "Planificarea și urmărirea livrabilelor Secretariatului Municipal de Economie.",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "Primăria Porto Velho. Software liber sub licența AGPL-3.0:",
-      "source_code": "cod sursă"
+      "source_code": "cod sursă",
+      "sso_button": "Autentificare cu contul Primăriei"
     }
   }
 }

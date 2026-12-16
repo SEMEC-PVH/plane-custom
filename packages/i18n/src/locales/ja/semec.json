@@ -75,7 +75,8 @@
       "subtitle": "市経済局の成果物の計画と進捗管理。",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "ポルト・ヴェーリョ市役所。AGPL-3.0 のフリーソフトウェア：",
-      "source_code": "ソースコード"
+      "source_code": "ソースコード",
+      "sso_button": "市役所のアカウントでログイン"
     }
   }
 }

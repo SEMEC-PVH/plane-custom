@@ -75,7 +75,8 @@
       "subtitle": "Belediye Ekonomi Sekreterliği çıktılarının planlanması ve takibi.",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "Porto Velho Belediyesi. AGPL-3.0 lisanslı özgür yazılım:",
-      "source_code": "kaynak kodu"
+      "source_code": "kaynak kodu",
+      "sso_button": "Belediye hesabıyla giriş yapın"
     }
   }
 }

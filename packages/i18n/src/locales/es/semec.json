@@ -75,7 +75,8 @@
       "subtitle": "Planificación y seguimiento de las entregas de la Secretaría Municipal de Economía.",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "Alcaldía de Porto Velho. Software libre bajo AGPL-3.0:",
-      "source_code": "código fuente"
+      "source_code": "código fuente",
+      "sso_button": "Iniciar sesión con la cuenta del Ayuntamiento"
     }
   }
 }

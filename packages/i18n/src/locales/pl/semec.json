@@ -75,7 +75,8 @@
       "subtitle": "Planowanie i śledzenie rezultatów Miejskiego Sekretariatu Gospodarki.",
       "email_placeholder": "nome@portovelho.ro.gov.br",
       "footer": "Urząd Miasta Porto Velho. Wolne oprogramowanie na licencji AGPL-3.0:",
-      "source_code": "kod źródłowy"
+      "source_code": "kod źródłowy",
+      "sso_button": "Zaloguj się kontem Urzędu Miasta"
     }
   }
 }
