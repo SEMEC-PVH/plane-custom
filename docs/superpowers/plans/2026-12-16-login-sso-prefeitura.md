@@ -27,7 +27,7 @@
 
 ## Review Focus
 
-1. E-mail do Keycloak com maiúsculas (`Rafael.Peixoto@Portovelho.ro.gov.br`) tem de cair na conta migrada em minúsculas. → teste `test_login_email_maiusculo_cai_na_conta_existente` (Task 2).
+1. E-mail do Keycloak com maiúsculas (`Fulano.Silva@Portovelho.ro.gov.br`) tem de cair na conta migrada em minúsculas. → teste `test_login_email_maiusculo_cai_na_conta_existente` (Task 2).
 2. `email_verified` ausente, `false` ou a string `"true"` tem de recusar o login, sem criar conta. → testes `test_userinfo_sem_email_verificado_recusa` parametrizado (Task 1).
 3. Retorno com `state` errado ou sem o `code_verifier` na sessão (sessão expirada, aba duplicada) volta para a tela de login com erro, sem 500. → `test_callback_state_invalido_volta_com_erro` e `test_callback_sem_verifier_volta_com_erro` (Task 2).
 4. Keycloak fora do ar (discovery ou token falhando) volta para a tela de login com erro, sem 500. → `test_inicio_com_discovery_fora_do_ar_volta_com_erro` (Task 2).
